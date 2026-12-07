@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSA Analiz — Gage R&amp;R / Bias / Linearity (AIAG MSA 4)</title>
+<style>
+:root{
+  --bg:#F4F5F7; --panel:#FFFFFF; --line:#D0D5DD; --line2:#E4E7EC; --head:#EEF1F5;
+  --ink:#0F172A; --ink2:#1E293B; --muted:#475467; --muted2:#667085;
+  --navy:#1F3A5F; --navy2:#2B4C7E; --sel:#DCE7F5;
+  --ok:#166534; --okbg:#ECFDF3; --okline:#86C59B;
+  --warn:#92400E; --warnbg:#FFFAEB; --warnline:#E5B567;
+  --bad:#B42318; --badbg:#FEF3F2; --badline:#F0A39B;
+  --na:#475467; --nabg:#F2F4F7;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink2);font:13px/1.45 "Segoe UI",Tahoma,Arial,sans-serif}
+table,input,select,button,textarea{font:inherit;color:inherit}
+.num,td.n,th.n,input.cell,.kpi .v{font-variant-numeric:tabular-nums}
+h2,h3,h4{margin:0}
+
+/* --- Başlık ve araç çubuğu --- */
+.titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--navy);color:#fff;padding:7px 14px;border-bottom:1px solid #142844}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand b{font-size:15px;font-weight:600;letter-spacing:.2px}
+.brand .tag{font-size:11px;border:1px solid #6B84A6;padding:0 5px;border-radius:2px;color:#D7E1EE}
+.brand .sub{font-size:12px;color:#C3D0E0}
+.savestate{font-size:12px;color:#C3D0E0;white-space:nowrap}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:6px 10px}
+.tgroup{display:flex;gap:4px;align-items:center;padding-right:8px;margin-right:2px;border-right:1px solid var(--line2)}
+.tgroup:last-child{border-right:0}
+.tgroup .glabel{font-size:11px;color:var(--muted2);margin-right:2px}
+.btn{height:27px;padding:0 10px;border:1px solid #B9C0CB;background:#F8F9FB;border-radius:3px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#EEF1F5;border-color:#98A2B3}
+.btn:active{background:#E4E7EC}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--navy2)}
+.btn.small{height:23px;padding:0 8px;font-size:12px}
+.btn .ic{display:inline-block;width:14px;text-align:center;font-weight:700;font-size:12px;color:var(--navy)}
+.btn.primary .ic{color:#fff}
+
+/* --- Sekmeler --- */
+.tabs{display:flex;gap:2px;padding:8px 10px 0;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:1px solid var(--line);border-bottom:0;background:#E9ECF1;padding:6px 14px;border-radius:3px 3px 0 0;cursor:pointer;color:var(--muted);white-space:nowrap;margin-bottom:-1px}
+.tab:hover{background:#F1F3F6;color:var(--ink2)}
+.tab.active{background:#fff;color:var(--ink);font-weight:600;border-bottom:1px solid #fff}
+.tab .cnt{display:inline-block;min-width:16px;padding:0 4px;margin-left:5px;font-size:11px;border-radius:2px;background:var(--bad);color:#fff;font-weight:600}
+
+/* --- Durum çubuğu --- */
+.statusbar{display:flex;flex-wrap:wrap;align-items:stretch;background:#fff;border-bottom:1px solid var(--line);font-size:12px}
+.statusbar .si{padding:5px 12px;border-right:1px solid var(--line2);display:flex;gap:6px;align-items:center}
+.statusbar .si .k{color:var(--muted2)}
+.statusbar .si .v{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:1px 8px;border-radius:2px;font-weight:700;font-size:12px;border:1px solid}
+.b-OK{color:var(--ok);background:var(--okbg);border-color:var(--okline)}
+.b-COND{color:var(--warn);background:var(--warnbg);border-color:var(--warnline)}
+.b-NOK{color:var(--bad);background:var(--badbg);border-color:var(--badline)}
+.b-NA{color:var(--na);background:var(--nabg);border-color:var(--line)}
+
+main{padding:10px}
+.tabpanel{display:none}
+.tabpanel.active{display:block}
+
+/* --- Paneller --- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:2px;margin-bottom:10px}
+.panel>.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--head);border-bottom:1px solid var(--line);padding:5px 10px;min-height:30px}
+.panel>.ph h3{font-size:13px;font-weight:600;color:var(--ink)}
+.panel>.ph .tools{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.panel>.pb{padding:10px}
+.panel>.pb.flush{padding:0}
+.layout-data{display:grid;grid-template-columns:minmax(330px,380px) minmax(0,1fr);gap:10px;align-items:start}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.cols-res{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:start}
+@media (max-width:1150px){.layout-data,.cols2,.cols-res{grid-template-columns:minmax(0,1fr)}}
+
+/* --- Form --- */
+.form{display:grid;grid-template-columns:150px minmax(0,1fr);gap:5px 8px;align-items:center}
+.form label{color:var(--muted);font-size:12px}
+.form .full{grid-column:1/-1}
+input[type=text],input[type=date],input[type=number],select,textarea{height:26px;border:1px solid #C4CAD4;border-radius:2px;background:#fff;padding:2px 6px;width:100%;min-width:0}
+textarea{height:auto;min-height:48px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #9DB5D6;outline-offset:-1px;border-color:var(--navy2)}
+.inline{display:flex;gap:6px;align-items:center}
+.inline>*{flex:1 1 0;min-width:0}
+.seg{display:inline-flex;border:1px solid #B9C0CB;border-radius:3px;overflow:hidden}
+.seg button{border:0;background:#F8F9FB;padding:3px 10px;cursor:pointer;border-right:1px solid #B9C0CB;font-size:12px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--navy);color:#fff}
+.calc{background:#F8F9FB;border:1px solid var(--line2);padding:6px 8px;border-radius:2px;margin-top:8px}
+.calc table{width:100%;border-collapse:collapse}
+.calc td{padding:2px 0;font-size:12px}
+.calc td.n{text-align:right;font-weight:600;color:var(--ink)}
+.msg{border:1px solid;border-left-width:4px;padding:6px 8px;margin-top:8px;font-size:12px;border-radius:2px}
+.msg.ok{background:var(--okbg);border-color:var(--okline);color:#14532D}
+.msg.warn{background:var(--warnbg);border-color:var(--warnline);color:#78350F}
+.msg.bad{background:var(--badbg);border-color:var(--badline);color:#7A271A}
+.msg.info{background:#F5F8FC;border-color:#B8C7DB;color:#1E3A5F}
+.msg b{font-weight:600}
+.hint{font-size:11.5px;color:var(--muted2)}
+.chip{display:inline-block;padding:0 6px;font-size:11px;border:1px solid;border-radius:2px;margin-left:4px}
+
+/* --- Veri tablosu --- */
+.gridwrap{overflow:auto;max-height:calc(100vh - 230px);border-top:1px solid var(--line2)}
+table.dgrid{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+table.dgrid th{position:sticky;top:0;background:var(--head);border-bottom:1px solid var(--line);border-right:1px solid var(--line2);padding:4px 6px;font-weight:600;font-size:12px;color:var(--ink);z-index:2;white-space:nowrap}
+table.dgrid td{border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);padding:0;white-space:nowrap}
+table.dgrid td.lbl{padding:2px 8px;background:#FAFBFC;color:var(--ink)}
+table.dgrid td.lbl.op{font-weight:600}
+table.dgrid td.stat{padding:2px 8px;text-align:right;background:#FAFBFC;color:var(--ink);font-variant-numeric:tabular-nums;min-width:70px}
+table.dgrid tr.opstart td{border-top:2px solid #98A2B3}
+table.dgrid tr.sumrow td{background:#F2F4F7;font-size:11.5px;color:var(--muted);padding:2px 8px}
+table.dgrid tr.sumrow td b{color:var(--ink);font-variant-numeric:tabular-nums}
+input.cell{width:74px;height:24px;border:1px solid transparent;border-radius:0;text-align:right;padding:1px 6px;background:#fff}
+input.cell:hover{border-color:#C4CAD4}
+input.cell:focus{outline:2px solid var(--navy2);outline-offset:-2px;background:#F5F8FC}
+input.cell.bad{border:2px solid #D92D20;background:#FEF3F2;color:#7A271A}
+input.cell.fixed{background:#FFFAEB}
+input.cell.empty{background:#FCFCFD}
+.verrs{margin:0;padding:6px 10px 8px 26px;font-size:12px;color:#7A271A;max-height:160px;overflow:auto}
+.verrs li{margin:1px 0}
+.verrs a{color:#7A271A;cursor:pointer;text-decoration:underline}
+.vbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 10px;font-size:12px;border-top:1px solid var(--line2);background:#FAFBFC}
+.vbar .ok{color:var(--ok);font-weight:600}
+.vbar .bad{color:var(--bad);font-weight:600}
+
+/* --- Tablolar (sonuç) --- */
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}
+table.t th,table.t td{border:1px solid var(--line);padding:4px 7px}
+table.t th{background:var(--head);font-weight:600;text-align:left;color:var(--ink)}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.t tr.hl td{background:#F5F8FC;font-weight:600}
+table.t tr.sub td:first-child{padding-left:20px}
+table.t tr.sub2 td:first-child{padding-left:34px;color:var(--muted)}
+table.t td.c-OK{color:var(--ok);font-weight:600}
+table.t td.c-COND{color:var(--warn);font-weight:600}
+table.t td.c-NOK{color:var(--bad);font-weight:600}
+.tscroll{overflow-x:auto}
+.cap{font-size:11.5px;color:var(--muted2);margin-top:5px}
+
+/* --- Karar kutusu --- */
+.res-top{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:10px;margin-bottom:10px}
+@media (max-width:900px){.res-top{grid-template-columns:minmax(0,1fr)}}
+.verdict{border:1px solid var(--line);border-left:8px solid var(--na);background:#fff;padding:10px 14px}
+.verdict .vl{font-size:11px;color:var(--muted2);letter-spacing:.6px}
+.verdict .vt{font-size:26px;font-weight:700;line-height:1.15;margin:2px 0 4px}
+.verdict .vs{font-size:12.5px;color:var(--ink2)}
+.verdict .vc{font-size:11.5px;color:var(--muted2);margin-top:4px}
+.verdict.v-OK{border-left-color:#15803D}.verdict.v-OK .vt{color:var(--ok)}
+.verdict.v-COND{border-left-color:#D97706}.verdict.v-COND .vt{color:var(--warn)}
+.verdict.v-NOK{border-left-color:#D92D20}.verdict.v-NOK .vt{color:var(--bad)}
+.verdict.v-NA .vt{color:var(--na)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0;border:1px solid var(--line);background:#fff}
+.kpi{padding:8px 10px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.kpi .k{font-size:11px;color:var(--muted2)}
+.kpi .v{font-size:19px;font-weight:600;color:var(--ink)}
+.kpi .s{font-size:11px;color:var(--muted2)}
+.kpi .v.c-OK{color:var(--ok)}.kpi .v.c-COND{color:var(--warn)}.kpi .v.c-NOK{color:var(--bad)}
+
+.rc{list-style:none;margin:0;padding:0}
+.rc li{border:1px solid var(--line2);border-left:4px solid #98A2B3;padding:6px 9px;margin-bottom:6px;background:#FCFCFD}
+.rc li.bad{border-left-color:#D92D20}
+.rc li.warn{border-left-color:#D97706}
+.rc li.info{border-left-color:#6B84A6}
+.rc li.ok{border-left-color:#15803D}
+.rc li b{color:var(--ink)}
+.rc li .tx{font-size:12.5px;color:var(--ink2);margin-top:2px}
+ol.act{margin:0;padding-left:20px}
+ol.act li{margin-bottom:4px}
+ul.notes{margin:0;padding-left:18px;font-size:12.5px}
+ul.notes li{margin-bottom:4px}
+.secttl{font-size:12px;font-weight:600;color:var(--navy);margin:10px 0 6px;padding-bottom:3px;border-bottom:1px solid var(--line2)}
+.secttl:first-child{margin-top:0}
+
+/* --- Yöntem kutusu --- */
+.method{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:12.5px}
+.method .mk{color:var(--muted2)}
+.method .mv{color:var(--ink);font-weight:600}
+.method ul{margin:4px 0 0;padding-left:18px;font-weight:400}
+
+/* --- Grafikler --- */
+.chartgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media (max-width:1150px){.chartgrid{grid-template-columns:minmax(0,1fr)}}
+svg.chart{width:100%;height:auto;display:block}
+.empty-state{padding:24px;text-align:center;color:var(--muted);background:#FAFBFC;border:1px dashed var(--line);margin:10px}
+
+.bgrid input.cell{width:84px}
+table.bgrid{border-collapse:collapse}
+table.bgrid td,table.bgrid th{border:1px solid var(--line2);padding:0}
+table.bgrid th{background:var(--head);font-size:11.5px;font-weight:600;padding:3px 6px;color:var(--ink)}
+table.bgrid td.ix{background:#FAFBFC;font-size:11px;color:var(--muted2);padding:0 6px;text-align:right}
+table.bgrid th input{width:84px;height:24px;text-align:right;border:1px solid #C4CAD4;font-weight:600;padding:1px 6px}
+
+.appfoot{padding:6px 12px 14px;font-size:11px;color:var(--muted2)}
+.toast{position:fixed;right:14px;bottom:14px;max-width:440px;background:#1E293B;color:#fff;padding:8px 12px;border-radius:3px;font-size:12.5px;box-shadow:0 2px 8px rgba(15,23,42,.25);display:none;z-index:50}
+.toast.show{display:block}
+.toast.err{background:#7A271A}
+#printArea{display:none}
+.hidden{display:none!important}
+
+/* =================== YAZDIRMA (A4) =================== */
+@page{size:A4 portrait;margin:11mm 10mm 12mm 10mm}
+@media print{
+  html,body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;font-size:9.5pt;color:#000}
+  #printArea .pg{break-after:page;page-break-after:always}
+  #printArea .pg:last-child{break-after:auto;page-break-after:auto}
+  #printArea .avoid{break-inside:avoid;page-break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+#printArea .rh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1F3A5F;padding-bottom:4px;margin-bottom:6px}
+#printArea .rh h1{font-size:13.5pt;margin:0;color:#0F172A}
+#printArea .rh .r{font-size:8pt;text-align:right;color:#344054}
+#printArea table{border-collapse:collapse;width:100%;margin-bottom:6px}
+#printArea th,#printArea td{border:1px solid #98A2B3;padding:1.5px 4px;font-size:8pt;vertical-align:top}
+#printArea .cap{font-size:7.3pt;margin-top:2px}
+#printArea table.t tr.sub td:first-child{padding-left:12px}#printArea table.t tr.sub2 td:first-child{padding-left:22px}
+#printArea th{background:#EEF1F5;text-align:left;font-weight:600}
+#printArea td.n,#printArea th.n{text-align:right;font-variant-numeric:tabular-nums}
+#printArea td.lab{background:#F8F9FB;color:#344054;width:17%}
+#printArea h2{font-size:10pt;margin:6px 0 3px;color:#1F3A5F;border-bottom:1px solid #D0D5DD;padding-bottom:2px}
+#printArea .pv{border:1.5px solid #000;border-left-width:7px;padding:5px 9px;margin:6px 0}
+#printArea .pv .t{font-size:15pt;font-weight:700}
+#printArea .pv.v-OK{border-color:#15803D}#printArea .pv.v-OK .t{color:#166534}
+#printArea .pv.v-COND{border-color:#D97706}#printArea .pv.v-COND .t{color:#92400E}
+#printArea .pv.v-NOK{border-color:#D92D20}#printArea .pv.v-NOK .t{color:#B42318}
+#printArea ul,#printArea ol{margin:2px 0 4px;padding-left:16px}
+#printArea li{margin-bottom:1px;font-size:8.1pt;line-height:1.3}
+#printArea .sig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px}
+#printArea .sig div{border:1px solid #98A2B3;height:44px;padding:3px 6px;font-size:8pt;color:#344054}
+#printArea svg.chart{width:100%;height:auto;margin-bottom:6px}
+#printArea .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#printArea .foot{font-size:7.5pt;color:#667085;margin-top:6px;border-top:1px solid #D0D5DD;padding-top:3px}
+</style>
+</head>
+<body>
+<header class="titlebar">
+  <div class="brand">
+    <b>MSA Analiz</b><span class="tag">AIAG MSA 4. Baskı</span><span class="tag">IATF 16949 · 7.1.5.1.1</span>
+    <span class="sub">Değişken ölçüm sistemleri: Gage R&amp;R (ANOVA / Xbar-R) · Bias · Linearity</span>
+  </div>
+  <div class="savestate" id="saveState">Taslak: —</div>
+</header>
+
+<div class="toolbar">
+  <div class="tgroup"><span class="glabel">Çalışma</span>
+    <button class="btn" id="btnNew" title="Tüm alanları ve ölçümleri temizler"><span class="ic">+</span>Yeni Çalışma</button>
+    <button class="btn" id="btnSample" title="3 operatör × 3 parça × 10 tekrar, 0.01 mm kumpas örneği"><span class="ic">≡</span>Örnek Veri</button>
+  </div>
+  <div class="tgroup"><span class="glabel">Yedek</span>
+    <button class="btn" id="btnJsonSave"><span class="ic">↓</span>JSON Yedek Al</button>
+    <button class="btn" id="btnJsonLoad"><span class="ic">↑</span>JSON Yedek Aç</button>
+  </div>
+  <div class="tgroup"><span class="glabel">Excel</span>
+    <button class="btn" id="btnTemplate" title="Seçili k × n × r tasarımına uygun boş .xlsx şablonu"><span class="ic">↓</span>Boş Excel Veri Şablonu İndir</button>
+    <button class="btn" id="btnImport" title=".xlsx, .xls (XML), .csv, .tsv"><span class="ic">↑</span>Excel Dosyasından Veri Yükle</button>
+  </div>
+  <div class="tgroup"><span class="glabel">Rapor</span>
+    <button class="btn" id="btnXlsReport"><span class="ic">↓</span>Sonuç Raporunu Excel İndir</button>
+    <button class="btn primary" id="btnPrint"><span class="ic">⎙</span>PDF Raporu Yazdır / Kaydet</button>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="data">1 · Çalışma Bilgileri &amp; Veri Girişi<span class="cnt hidden" id="tabErrCnt">0</span></button>
+  <button class="tab" data-tab="results">2 · GRR Sonuçları &amp; Karar</button>
+  <button class="tab" data-tab="charts">3 · Grafikler</button>
+  <button class="tab" data-tab="bias">4 · Bias (Sapma)</button>
+  <button class="tab" data-tab="lin">5 · Linearity (Doğrusallık)</button>
+  <button class="tab" data-tab="ref">6 · Kriterler</button>
+</nav>
+<div class="statusbar" id="statusBar"></div>
+
+<main>
+<!-- ================= 1. VERİ ================= -->
+<section class="tabpanel active" id="tab-data">
+ <div class="layout-data">
+  <div>
+   <div class="panel">
+    <div class="ph"><h3>Cihaz Bilgileri</h3><span id="calChip"></span></div>
+    <div class="pb"><div class="form">
+      <label>Cihaz tipi</label>
+      <select data-bind="info.deviceType"><option>Kumpas</option><option>Mikrometre</option><option>Diğer Değişken Cihaz</option></select>
+      <label>Cihaz no</label><input type="text" data-bind="info.deviceNo" placeholder="ör. KMP-014">
+      <label>Seri no</label><input type="text" data-bind="info.serialNo">
+      <label>Kalibrasyon geçerlilik</label><input type="date" data-bind="info.calDate">
+      <label>Cihaz hassasiyeti</label>
+      <select data-bind="info.precision" id="selPrecision"></select>
+      <label>Birim</label>
+      <select data-bind="info.unit"><option>mm</option><option>µm</option><option>inç</option></select>
+    </div></div>
+   </div>
+
+   <div class="panel">
+    <div class="ph"><h3>Parça &amp; Tolerans</h3>
+      <div class="seg" id="tolModeSeg"><button data-mode="limits">LSL / USL</button><button data-mode="nominal">Nominal ± Tol.</button></div></div>
+    <div class="pb">
+     <div class="form">
+      <label>Firma / tesis</label><input type="text" data-bind="info.company">
+      <label>Parça no</label><input type="text" data-bind="info.partNo">
+      <label>Parça adı</label><input type="text" data-bind="info.partName">
+      <label>Özellik adı</label><input type="text" data-bind="info.charName" placeholder="ör. Ø25 dış çap">
+      <label>Karakteristik sınıfı</label>
+      <select data-bind="info.charClass"><option>Standart</option><option>SC (Önemli Karakteristik)</option><option>CC (Kritik Karakteristik)</option></select>
+      <label>Nominal</label><input type="text" data-bind="info.nominal" inputmode="decimal">
+      <label class="tm-limits">LSL (alt limit)</label><input class="tm-limits" type="text" data-bind="info.lsl" inputmode="decimal">
+      <label class="tm-limits">USL (üst limit)</label><input class="tm-limits" type="text" data-bind="info.usl" inputmode="decimal">
+      <label class="tm-nominal">Üst tolerans (+)</label><input class="tm-nominal" type="text" data-bind="info.tolUp" inputmode="decimal" placeholder="ör. 0.20">
+      <label class="tm-nominal">Alt tolerans (−)</label><input class="tm-nominal" type="text" data-bind="info.tolDown" inputmode="decimal" placeholder="ör. 0.20">
+     </div>
+     <div id="tolCalc"></div>
+    </div>
+   </div>
+
+   <div class="panel">
+    <div class="ph"><h3>Çalışma Tasarımı &amp; Analiz Ayarları</h3></div>
+    <div class="pb"><div class="form">
+      <label>Operatör sayısı (k)</label><select id="selK"></select>
+      <label>Parça sayısı (n)</label><select id="selN"></select>
+      <label>Tekrar sayısı (r)</label><select id="selR"></select>
+      <label>Operatör adları</label><div id="opNames" class="full" style="grid-column:2"></div>
+      <label>Çalışma tarihi</label><input type="date" data-bind="info.studyDate">
+      <label>Hazırlayan</label><input type="text" data-bind="info.preparedBy">
+      <label>Onaylayan</label><input type="text" data-bind="info.approvedBy">
+      <label>Etkileşim modeli</label>
+      <select data-bind="design.intMode"><option value="auto">Otomatik (p ≥ 0.25 ise havuzla)</option><option value="always">Her zaman etkileşimli</option><option value="never">Her zaman etkileşimsiz</option></select>
+      <label>Karar bazı (%GRR)</label>
+      <select data-bind="design.basis"><option value="MAX">%TV ve %Tolerans — kötü olan</option><option value="TV">%Çalışma Varyasyonu (%TV)</option><option value="TOL">%Tolerans</option></select>
+      <label>TV kaynağı</label>
+      <select data-bind="design.tvSource"><option value="parts">Çalışma parçaları (PV)</option><option value="process">Geçmiş proses σ (SPC)</option></select>
+      <label class="tv-proc">Proses std. sapması σ</label><input class="tv-proc" type="text" data-bind="design.procSigma" inputmode="decimal" placeholder="ör. 0.045">
+      <label>Notlar</label><textarea data-bind="info.notes" rows="2"></textarea>
+    </div></div>
+   </div>
+  </div>
+
+  <div>
+   <div class="panel">
+    <div class="ph"><h3>Otomatik Metot Seçimi (AIAG MSA 4. Baskı)</h3><span id="methodBadge"></span></div>
+    <div class="pb" id="methodBox"></div>
+   </div>
+   <div class="panel">
+    <div class="ph"><h3>Ölçüm Verileri</h3>
+      <div class="tools">
+        <span class="hint">Enter: sonraki hücre · Oklar: gezin · Excel'den Ctrl+V ile blok yapıştırma</span>
+        <button class="btn small" id="btnClearData">Ölçümleri Temizle</button>
+      </div></div>
+    <div class="pb flush">
+      <div class="gridwrap"><div id="gridHost"></div></div>
+      <div class="vbar" id="vbar"></div>
+      <ul class="verrs hidden" id="verrs"></ul>
+    </div>
+   </div>
+   <div class="panel">
+    <div class="ph"><h3>Parça Ortalamaları</h3></div>
+    <div class="pb tscroll" id="partSummary"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= 2. SONUÇLAR ================= -->
+<section class="tabpanel" id="tab-results"><div id="resultsHost"></div></section>
+
+<!-- ================= 3. GRAFİKLER ================= -->
+<section class="tabpanel" id="tab-charts"><div id="chartsHost"></div></section>
+
+<!-- ================= 4. BIAS ================= -->
+<section class="tabpanel" id="tab-bias">
+ <div class="layout-data">
+  <div>
+   <div class="panel">
+    <div class="ph"><h3>Bias Çalışması — Bağımsız Numune Metodu</h3></div>
+    <div class="pb">
+     <div class="form">
+      <label>Referans değer</label><input type="text" data-bind="bias.ref" inputmode="decimal" placeholder="ör. 25.000">
+      <label>Referans kaynağı</label><input type="text" data-bind="bias.refSource">
+      <label>Operatör</label><input type="text" data-bind="bias.operator">
+      <label>Ölçüm sayısı (m)</label><select id="selBiasM"></select>
+     </div>
+     <div class="msg info">AIAG: Referans parça (kalibre ölçü bloğu / master), tek operatör tarafından normal yöntemle en az 10, tercihen 15+ kez ölçülür. Referans değer cihaz hassasiyeti ile sınırlandırılmaz.</div>
+    </div>
+   </div>
+   <div class="panel">
+    <div class="ph"><h3>Ölçümler</h3><button class="btn small" id="btnClearBias">Temizle</button></div>
+    <div class="pb tscroll" id="biasGrid"></div>
+   </div>
+  </div>
+  <div id="biasResults"></div>
+ </div>
+</section>
+
+<!-- ================= 5. LINEARITY ================= -->
+<section class="tabpanel" id="tab-lin">
+ <div class="panel">
+  <div class="ph"><h3>Linearity Çalışması — Referans Parçalar ve Ölçümler</h3>
+   <div class="tools"><button class="btn small" id="btnClearLin">Ölçümleri Temizle</button></div></div>
+  <div class="pb">
+   <div class="form" style="max-width:520px">
+    <label>Referans parça sayısı (g)</label><select id="selLinG"></select>
+    <label>Tekrar sayısı (m)</label><select id="selLinM"></select>
+   </div>
+   <div class="hint" style="margin:6px 0">AIAG: Ölçüm aralığını kapsayan en az 5 referans parça, her biri en az 10 kez (rastgele sırayla) ölçülür. Üst satıra referans değerleri girin.</div>
+   <div class="tscroll" id="linGrid"></div>
+  </div>
+ </div>
+ <div id="linResults"></div>
+</section>
+
+<!-- ================= 6. KRİTERLER ================= -->
+<section class="tabpanel" id="tab-ref"><div id="refHost"></div></section>
+</main>
+<div class="appfoot">Hesaplamalar tarayıcı içinde yapılır; hiçbir veri dışarı gönderilmez. Taslak otomatik olarak bu bilgisayarın tarayıcı belleğine (localStorage) kaydedilir — kalıcı arşiv için JSON yedek veya Excel rapor alın.</div>
+
+<input type="file" id="fileJson" accept=".json,application/json" class="hidden">
+<input type="file" id="fileXls" accept=".xlsx,.xls,.xml,.csv,.tsv,.txt" class="hidden">
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+<script>
+/* =====================================================================
+   MSA HESAPLAMA ÇEKİRDEĞİ — AIAG MSA 4. Baskı
+   (Saf fonksiyonlar; DOM bağımlılığı yoktur)
+   ===================================================================== */
+const MSA = (function () {
+  'use strict';
+
+  /* ---------- Sabit tabloları ---------- */
+  // d2 (alt grup içi aralık → σ), K1 = 1/d2  (AIAG: r=2 → 0.8862, r=3 → 0.5908)
+  const D2 = {2:1.128,3:1.693,4:2.059,5:2.326,6:2.534,7:2.704,8:2.847,9:2.970,10:3.078,11:3.173,12:3.258,13:3.336,14:3.407,15:3.472};
+  // d2* (g = 1) → K2 (operatör) ve K3 (parça) = 1/d2*
+  const D2S1 = {2:1.41421,3:1.91155,4:2.23887,5:2.48124,6:2.67253,7:2.82981,8:2.96288,9:3.07794,10:3.17905,11:3.26909,12:3.35016,13:3.42378,14:3.49116,15:3.55333,16:3.61071,17:3.66422,18:3.71424,19:3.76118,20:3.80537};
+  const D3 = {2:0,3:0,4:0,5:0,6:0,7:0.076,8:0.136,9:0.184,10:0.223,11:0.256,12:0.283,13:0.307,14:0.328,15:0.347};
+  const D4 = {2:3.267,3:2.574,4:2.282,5:2.114,6:2.004,7:1.924,8:1.864,9:1.816,10:1.777,11:1.744,12:1.717,13:1.693,14:1.672,15:1.653};
+  const A2 = {2:1.880,3:1.023,4:0.729,5:0.577,6:0.483,7:0.419,8:0.373,9:0.337,10:0.308,11:0.285,12:0.266,13:0.249,14:0.235,15:0.223};
+
+  const LIMITS = { kMax: 5, nMax: 20, rMax: 15 };
+  const PRECISIONS = ['0.1', '0.05', '0.02', '0.01', '0.005', '0.001'];
+  const ALPHA_INT = 0.25; // Etkileşim terimi için havuzlama eşiği (Minitab/AIAG uygulaması)
+
+  /* ---------- Olasılık fonksiyonları ---------- */
+  function lgamma(x) {
+    const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    let y = x, tmp = x + 5.5;
+    tmp -= (x + 0.5) * Math.log(tmp);
+    let ser = 1.000000000190015;
+    for (let j = 0; j < 6; j++) ser += c[j] / ++y;
+    return -tmp + Math.log(2.5066282746310005 * ser / x);
+  }
+  function betacf(a, b, x) {
+    const MAXIT = 400, EPS = 3e-14, FPMIN = 1e-300;
+    const qab = a + b, qap = a + 1, qam = a - 1;
+    let c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    d = 1 / d; let h = d;
+    for (let m = 1; m <= MAXIT; m++) {
+      const m2 = 2 * m;
+      let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+      c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+      d = 1 / d;
+      const del = d * c; h *= del;
+      if (Math.abs(del - 1) < EPS) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;
+    return 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  /** F dağılımı üst kuyruk olasılığı P(F > f) */
+  function fPval(F, d1, d2) {
+    if (isNaN(F) || d1 <= 0 || d2 <= 0) return NaN;
+    if (!isFinite(F)) return 0;
+    if (F <= 0) return 1;
+    return ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2);
+  }
+  /** t dağılımı çift kuyruk p */
+  function tPval2(t, df) {
+    if (isNaN(t) || df <= 0) return NaN;
+    if (!isFinite(t)) return 0;
+    return ibeta(df / (df + t * t), df / 2, 0.5);
+  }
+  /** Çift kuyruk p için kritik t (ör. p2 = 0.05 → t0.975) */
+  function tInv(p2, df) {
+    let lo = 0, hi = 1e4;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      if (tPval2(mid, df) > p2) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  /* ---------- Temel istatistik ---------- */
+  const sum = a => a.reduce((s, v) => s + v, 0);
+  const mean = a => a.length ? sum(a) / a.length : NaN;
+  function sd(a) {
+    if (a.length < 2) return NaN;
+    const m = mean(a);
+    return Math.sqrt(sum(a.map(v => (v - m) * (v - m))) / (a.length - 1));
+  }
+  const rangeOf = a => Math.max.apply(null, a) - Math.min.apply(null, a);
+
+  /* ---------- Hassasiyet & giriş doğrulama ---------- */
+  function decimalsOf(p) {
+    const s = String(p); const i = s.indexOf('.');
+    return i < 0 ? 0 : s.length - i - 1;
+  }
+  function unitsToStr(units, dec, neg) {
+    const s = String(Math.abs(units)).padStart(dec + 1, '0');
+    const out = dec > 0 ? s.slice(0, s.length - dec) + '.' + s.slice(s.length - dec) : s;
+    return (neg && units !== 0 ? '-' : '') + out;
+  }
+  /** Sayısal girişin normalize edilmesi (virgül → nokta, boşluk temizliği) */
+  function normalizeRaw(raw) {
+    return String(raw == null ? '' : raw).trim().replace(/\s+/g, '').replace(/,/g, '.');
+  }
+  /**
+   * Cihaz hassasiyetine göre katı doğrulama.
+   * Dönüş: {empty} | {error, kind} | {ok, value, formatted, padded}
+   */
+  function validateValue(raw, prec) {
+    let s = normalizeRaw(raw);
+    if (s === '') return { empty: true };
+    if ((s.match(/\./g) || []).length > 1) return { error: 'Birden fazla ondalık ayırıcı kullanılmış.', kind: 'format' };
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return { error: '"' + raw + '" geçerli bir sayı değil.', kind: 'format' };
+    const neg = s[0] === '-';
+    s = s.replace(/^[-+]/, '');
+    let [ip, fp = ''] = s.split('.');
+    ip = (ip || '0').replace(/^0+(?=\d)/, '');
+    const req = decimalsOf(prec);
+    if (fp.length > req) {
+      const extra = fp.slice(req);
+      if (/^0+$/.test(extra)) fp = fp.slice(0, req);
+      else return {
+        error: fp.length + ' ondalık basamak girilmiş; ' + prec + ' hassasiyetli cihaz en fazla ' + req + ' basamak okuyabilir.',
+        kind: 'decimals'
+      };
+    }
+    const padded = fp.length < req;
+    fp = fp.padEnd(req, '0');
+    const units = parseInt(ip + fp, 10);
+    const stepUnits = Math.round(parseFloat(prec) * Math.pow(10, req));
+    const formatted = unitsToStr(neg ? -units : units, req, neg);
+    if (units % stepUnits !== 0) {
+      const lo = Math.floor(units / stepUnits) * stepUnits, hi = lo + stepUnits;
+      return {
+        error: formatted + ' değeri ' + prec + ' adımının katı değil. Cihazın gösterebileceği komşu değerler: ' +
+          unitsToStr(neg ? -lo : lo, req, neg) + ' / ' + unitsToStr(neg ? -hi : hi, req, neg) + '.',
+        kind: 'step'
+      };
+    }
+    return { ok: true, value: parseFloat(formatted), formatted, padded };
+  }
+  /** Yazım sırasında (blur öncesi) hızlı kontrol: yalnızca kesin hataları yakalar */
+  function liveCheck(raw, prec) {
+    const s = normalizeRaw(raw);
+    if (s === '' || s === '-' || s === '+' || /^[-+]?\d*\.$/.test(s)) return null;
+    const v = validateValue(s, prec);
+    if (v.error && v.kind !== 'step') return v.error;
+    if (v.error && v.kind === 'step' && (s.split('.')[1] || '').length >= decimalsOf(prec)) return v.error;
+    return null;
+  }
+
+  /** 1/10 kuralı tavsiyesi */
+  function recommend(T, deviceType) {
+    if (!(T > 0)) return null;
+    const maxRes = T / 10;
+    const fit = PRECISIONS.filter(p => parseFloat(p) <= maxRes + 1e-12);
+    const best = fit.length ? fit[0] : null;
+    let device;
+    if (!best) device = 'Kumpas ve mikrometre yetersiz: hassas komparatör (≤0.0005 mm), hava mastarı, CMM veya optik/lazer ölçüm sistemi değerlendirin.';
+    else {
+      const b = parseFloat(best);
+      if (b >= 0.02) device = 'Analog/verniyerli kumpas (' + best + ' mm) yeterli; okuma kolaylığı için 0.01 mm dijital kumpas tercih edilebilir.';
+      else if (b >= 0.01) device = 'Dijital kumpas (0.01 mm) veya 0.01 mm mikrometre kullanılmalı; 0.02 mm ve üzeri kumpas yetersiz.';
+      else if (b >= 0.005) device = 'Kumpas yetersiz. 0.001 mm (veya en az 0.005 mm) dijital mikrometre kullanılmalı.';
+      else device = 'Dijital mikrometre (0.001 mm) kullanılmalı; kumpas kesinlikle yetersiz.';
+    }
+    return { T, maxRes, best, device };
+  }
+
+  /* ---------- ANOVA (AIAG MSA 4. Baskı, Bölüm III) ---------- */
+  function designMethod(k, n, r) {
+    if (k >= 2 && n >= 2 && r >= 2) return 'FULL';
+    if (k === 1 && n >= 2 && r >= 2) return 'REPEAT_ONLY';
+    if (k >= 2 && n >= 2 && r === 1) return 'NOREP';
+    if (n === 1 && r >= 2) return 'SINGLE_PART';
+    return 'NONE';
+  }
+
+  function anova(X, k, n, r, intMode) {
+    const method = designMethod(k, n, r);
+    const N = k * n * r;
+    const all = [];
+    const cm = [], pm = [], am = [];
+    for (let i = 0; i < k; i++) { cm.push([]); for (let j = 0; j < n; j++) { cm[i].push(mean(X[i][j])); X[i][j].forEach(v => all.push(v)); } }
+    const g = mean(all);
+    for (let j = 0; j < n; j++) { const a = []; for (let i = 0; i < k; i++) a.push.apply(a, X[i][j]); pm.push(mean(a)); }
+    for (let i = 0; i < k; i++) { const a = []; for (let j = 0; j < n; j++) a.push.apply(a, X[i][j]); am.push(mean(a)); }
+
+    const SST = sum(all.map(v => (v - g) * (v - g)));
+    const SSP = k * r * sum(pm.map(v => (v - g) * (v - g)));
+    const SSA = n * r * sum(am.map(v => (v - g) * (v - g)));
+    let SScell = 0, SSE = 0;
+    for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) {
+      SScell += r * (cm[i][j] - g) * (cm[i][j] - g);
+      X[i][j].forEach(v => { SSE += (v - cm[i][j]) * (v - cm[i][j]); });
+    }
+    const SSAP = Math.max(0, SScell - SSP - SSA);
+    const dfP = n - 1, dfA = k - 1, dfAP = (n - 1) * (k - 1), dfE = n * k * (r - 1), dfT = N - 1;
+    const div = (a, b) => b > 0 ? a / b : (a > 0 ? Infinity : NaN);
+    const row = (src, df, ss, ms, F, p) => ({ src, df, ss, ms, F, p });
+
+    const out = { method, k, n, r, g, pm, am, cm, SST, tables: [], vc: null, includeInt: false, pInt: NaN, pOp: NaN, pPart: NaN, intMode };
+
+    if (method === 'FULL') {
+      const MSP = SSP / dfP, MSA = SSA / dfA, MSAP = SSAP / dfAP, MSE = SSE / dfE;
+      const FAP = div(MSAP, MSE), pAP = fPval(FAP, dfAP, dfE);
+      const FP1 = div(MSP, MSAP), FA1 = div(MSA, MSAP);
+      out.pInt = pAP;
+      out.tables.push({
+        title: 'İki Yönlü ANOVA Tablosu (Etkileşimli Model)',
+        rows: [
+          row('Parça', dfP, SSP, MSP, FP1, fPval(FP1, dfP, dfAP)),
+          row('Operatör', dfA, SSA, MSA, FA1, fPval(FA1, dfA, dfAP)),
+          row('Parça × Operatör', dfAP, SSAP, MSAP, FAP, pAP),
+          row('Tekrarlanabilirlik (Hata)', dfE, SSE, MSE, NaN, NaN),
+          row('Toplam', dfT, SST, NaN, NaN, NaN)
+        ]
+      });
+      let inc;
+      if (intMode === 'always') inc = true;
+      else if (intMode === 'never') inc = false;
+      else inc = !(pAP >= ALPHA_INT);
+      out.includeInt = inc;
+      if (inc) {
+        out.pPart = fPval(FP1, dfP, dfAP); out.pOp = fPval(FA1, dfA, dfAP);
+        out.vc = {
+          rep: MSE,
+          op: Math.max(0, (MSA - MSAP) / (n * r)),
+          int: Math.max(0, (MSAP - MSE) / r),
+          part: Math.max(0, (MSP - MSAP) / (k * r))
+        };
+      } else {
+        const dfR = dfAP + dfE, MSR = (SSAP + SSE) / dfR;
+        const FP2 = div(MSP, MSR), FA2 = div(MSA, MSR);
+        out.pPart = fPval(FP2, dfP, dfR); out.pOp = fPval(FA2, dfA, dfR);
+        out.tables.push({
+          title: 'İki Yönlü ANOVA Tablosu (Etkileşimsiz — Havuzlanmış Model)',
+          rows: [
+            row('Parça', dfP, SSP, MSP, FP2, out.pPart),
+            row('Operatör', dfA, SSA, MSA, FA2, out.pOp),
+            row('Tekrarlanabilirlik (Havuzlanmış)', dfR, SSAP + SSE, MSR, NaN, NaN),
+            row('Toplam', dfT, SST, NaN, NaN, NaN)
+          ]
+        });
+        out.vc = {
+          rep: MSR, op: Math.max(0, (MSA - MSR) / (n * r)), int: 0,
+          part: Math.max(0, (MSP - MSR) / (k * r))
+        };
+      }
+    } else if (method === 'REPEAT_ONLY') {
+      const MSP = SSP / dfP, MSE = SSE / dfE, FP = div(MSP, MSE);
+      out.pPart = fPval(FP, dfP, dfE);
+      out.tables.push({
+        title: 'Tek Yönlü ANOVA (Tek Operatör — Yalnızca Tekrarlanabilirlik)',
+        rows: [row('Parça', dfP, SSP, MSP, FP, out.pPart), row('Tekrarlanabilirlik (Hata)', dfE, SSE, MSE, NaN, NaN), row('Toplam', dfT, SST, NaN, NaN, NaN)]
+      });
+      out.vc = { rep: MSE, op: 0, int: 0, part: Math.max(0, (MSP - MSE) / r) };
+    } else if (method === 'NOREP') {
+      const MSP = SSP / dfP, MSA = SSA / dfA, MSR = SSAP / dfAP;
+      const FP = div(MSP, MSR), FA = div(MSA, MSR);
+      out.pPart = fPval(FP, dfP, dfAP); out.pOp = fPval(FA, dfA, dfAP);
+      out.tables.push({
+        title: 'İki Yönlü ANOVA — Tekrarsız (Etkileşim ve Tekrarlanabilirlik Ayrıştırılamaz)',
+        rows: [row('Parça', dfP, SSP, MSP, FP, out.pPart), row('Operatör', dfA, SSA, MSA, FA, out.pOp),
+          row('Artık (Etkileşim + Tekrarlanabilirlik)', dfAP, SSAP, MSR, NaN, NaN), row('Toplam', dfT, SST, NaN, NaN, NaN)]
+      });
+      out.vc = { rep: MSR, op: Math.max(0, (MSA - MSR) / n), int: 0, part: Math.max(0, (MSP - MSR) / k) };
+    } else if (method === 'SINGLE_PART') {
+      if (k >= 2) {
+        const MSA = SSA / dfA, MSE = SSE / dfE, FA = div(MSA, MSE);
+        out.pOp = fPval(FA, dfA, dfE);
+        out.tables.push({
+          title: 'Tek Yönlü ANOVA (Tek Parça — Operatör Etkisi)',
+          rows: [row('Operatör', dfA, SSA, MSA, FA, out.pOp), row('Tekrarlanabilirlik (Hata)', dfE, SSE, MSE, NaN, NaN), row('Toplam', dfT, SST, NaN, NaN, NaN)]
+        });
+        out.vc = { rep: MSE, op: Math.max(0, (MSA - MSE) / r), int: 0, part: 0 };
+      } else {
+        const MSE = SSE / dfE;
+        out.tables.push({ title: 'Tekrarlanabilirlik (Tek Operatör, Tek Parça)', rows: [row('Tekrarlanabilirlik', dfE, SSE, MSE, NaN, NaN)] });
+        out.vc = { rep: MSE, op: 0, int: 0, part: 0 };
+      }
+    }
+    return out;
+  }
+
+  /* ---------- Ortalama & Aralık (Xbar-R) Metodu ---------- */
+  function xbarR(X, k, n, r) {
+    const R = [], XB = [];
+    for (let i = 0; i < k; i++) { R.push([]); XB.push([]); for (let j = 0; j < n; j++) { R[i].push(rangeOf(X[i][j])); XB[i].push(mean(X[i][j])); } }
+    const Rbar_i = R.map(a => mean(a));
+    const Rbb = mean(Rbar_i);
+    const opMean = XB.map(a => mean(a));
+    const grand = mean(opMean);
+    const partMean = []; for (let j = 0; j < n; j++) partMean.push(mean(XB.map(a => a[j])));
+    const Xdiff = k >= 2 ? rangeOf(opMean) : 0;
+    const Rp = n >= 2 ? rangeOf(partMean) : 0;
+    const EV = r >= 2 && D2[r] ? Rbb / D2[r] : NaN;
+    let AV = 0;
+    if (k >= 2) { const t = Math.pow(Xdiff / D2S1[k], 2) - (isNaN(EV) ? 0 : EV * EV / (n * r)); AV = Math.sqrt(Math.max(0, t)); }
+    const PV = n >= 2 ? Rp / D2S1[n] : NaN;
+    const lim = r >= 2 ? {
+      UCLR: D4[r] * Rbb, LCLR: D3[r] * Rbb, CLR: Rbb,
+      UCLX: grand + A2[r] * Rbb, LCLX: grand - A2[r] * Rbb, CLX: grand
+    } : null;
+    // Kontrol grafiği değerlendirmeleri
+    let outX = 0, outR = [], zeroR = 0;
+    const distinctR = new Set();
+    if (lim) for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) {
+      if (XB[i][j] > lim.UCLX + 1e-12 || XB[i][j] < lim.LCLX - 1e-12) outX++;
+      if (R[i][j] > lim.UCLR + 1e-12) outR.push({ i, j, R: R[i][j] });
+      if (R[i][j] < 1e-12) zeroR++;
+      if (R[i][j] <= lim.UCLR + 1e-12) distinctR.add(R[i][j].toFixed(9));
+    }
+    const zeroByOp = R.map(a => a.filter(v => v < 1e-12).length / a.length);
+    return {
+      R, XB, Rbar_i, Rbb, opMean, grand, partMean, Xdiff, Rp, EV, AV, PV,
+      K1: D2[r] ? 1 / D2[r] : NaN, K2: k >= 2 ? 1 / D2S1[k] : NaN, K3: n >= 2 ? 1 / D2S1[n] : NaN,
+      lim, outX, pctOutX: k * n ? 100 * outX / (k * n) : NaN, outR, zeroR, zeroByOp, distinctR: distinctR.size
+    };
+  }
+
+  /* ---------- Varyans bileşenleri → GRR metrikleri ---------- */
+  function metrics(vc, tol, procSigma) {
+    const GRR2 = vc.rep + vc.op + vc.int;
+    let PV2 = vc.part, TV2 = GRR2 + PV2, tvFromProcess = false;
+    if (procSigma > 0) { TV2 = procSigma * procSigma; PV2 = Math.max(0, TV2 - GRR2); tvFromProcess = true; }
+    const TVsd = Math.sqrt(TV2);
+    const mk = (key, name, v) => {
+      const s = Math.sqrt(Math.max(0, v));
+      return { key, name, vc: v, contrib: TV2 > 0 ? 100 * v / TV2 : NaN, sd: s, sv: 6 * s,
+        pctSV: TVsd > 0 ? 100 * s / TVsd : NaN, pctTol: tol > 0 ? 100 * 6 * s / tol : NaN };
+    };
+    const rows = [
+      mk('GRR', 'Toplam Gage R&R (GRR)', GRR2),
+      mk('EV', '  Tekrarlanabilirlik (EV)', vc.rep),
+      mk('AV', '  Yeniden Üretilebilirlik (AV)', vc.op + vc.int),
+      mk('OP', '    Operatör', vc.op),
+      mk('INT', '    Parça × Operatör', vc.int),
+      mk('PV', 'Parçadan Parçaya (PV)', PV2),
+      mk('TV', 'Toplam Varyasyon (TV)', TV2)
+    ];
+    const grr = Math.sqrt(GRR2), pv = Math.sqrt(PV2);
+    let ndc = grr > 0 ? Math.floor(1.41 * pv / grr) : (pv > 0 ? Infinity : NaN);
+    return { rows, byKey: Object.fromEntries(rows.map(r => [r.key, r])), ndc, GRR: grr, PV: pv, TV: TVsd, tvFromProcess };
+  }
+
+  /** Xbar-R metodunu da aynı biçimde raporlamak için */
+  function metricsXR(xr, tol, procSigma) {
+    const EV = isNaN(xr.EV) ? 0 : xr.EV, AV = xr.AV || 0, GRR = Math.sqrt(EV * EV + AV * AV);
+    let PV = isNaN(xr.PV) ? 0 : xr.PV, TV = Math.sqrt(GRR * GRR + PV * PV);
+    if (procSigma > 0) { TV = procSigma; PV = Math.sqrt(Math.max(0, TV * TV - GRR * GRR)); }
+    const mk = (key, name, s) => ({ key, name, sd: s, sv: 6 * s, pctSV: TV > 0 ? 100 * s / TV : NaN, pctTol: tol > 0 ? 600 * s / tol : NaN, contrib: TV > 0 ? 100 * s * s / (TV * TV) : NaN });
+    const rows = [mk('EV', 'Tekrarlanabilirlik (EV)', EV), mk('AV', 'Yeniden Üretilebilirlik (AV)', AV), mk('GRR', 'Gage R&R (GRR)', GRR), mk('PV', 'Parça Varyasyonu (PV)', PV), mk('TV', 'Toplam Varyasyon (TV)', TV)];
+    return { rows, byKey: Object.fromEntries(rows.map(r => [r.key, r])), ndc: GRR > 0 ? Math.floor(1.41 * PV / GRR) : NaN, GRR, PV, TV };
+  }
+
+  /* ---------- Karar motoru ---------- */
+  function decide(m, basis, tol) {
+    const pTV = m.byKey.GRR.pctSV, pTol = m.byKey.GRR.pctTol;
+    let pct, basisLabel;
+    const hasTol = tol > 0 && isFinite(pTol);
+    if (basis === 'TOL' && hasTol) { pct = pTol; basisLabel = '%Tolerans'; }
+    else if (basis === 'MAX' && hasTol) {
+      if (pTol >= pTV) { pct = pTol; basisLabel = '%Tolerans — iki ölçütün kötüsü'; }
+      else { pct = pTV; basisLabel = '%Çalışma Varyasyonu — iki ölçütün kötüsü'; }
+    } else { pct = pTV; basisLabel = '%Çalışma Varyasyonu (%TV)'; }
+    const ndcOk = m.ndc >= 5;
+    let verdict;
+    if (!isFinite(pct)) verdict = 'NA';
+    else if (pct > 30 || !ndcOk) verdict = 'NOK';
+    else if (pct < 10) verdict = 'OK';
+    else verdict = 'COND';
+    const fallback = (basis !== 'TV' && !hasTol);
+    return { verdict, pct, basisLabel, ndcOk, pTV, pTol, fallback };
+  }
+
+  /* ---------- Bias (Bağımsız Numune Metodu) ---------- */
+  function bias(vals, ref, tol, procSigma) {
+    const m = vals.length;
+    const xb = mean(vals), b = xb - ref, s = sd(vals);
+    const se = s / Math.sqrt(m), df = m - 1;
+    const tc = tInv(0.05, df);
+    let t, p, lo, hi, ok;
+    if (s > 0) { t = b / se; p = tPval2(Math.abs(t), df); lo = b - tc * se; hi = b + tc * se; ok = lo <= 0 && hi >= 0; }
+    else { t = b === 0 ? 0 : Infinity; p = b === 0 ? 1 : 0; lo = hi = b; ok = Math.abs(b) < 1e-12; }
+    const res = { m, mean: xb, bias: b, s, se, df, t, p, tc, lo, hi, ok,
+      pctBiasTol: tol > 0 ? 100 * Math.abs(b) / tol : NaN,
+      pctEVTol: tol > 0 ? 100 * 6 * s / tol : NaN,
+      pctBiasPV: procSigma > 0 ? 100 * Math.abs(b) / (6 * procSigma) : NaN,
+      Cg: tol > 0 && s > 0 ? (0.2 * tol) / (6 * s) : NaN,
+      Cgk: tol > 0 && s > 0 ? (0.1 * tol - Math.abs(b)) / (3 * s) : NaN,
+      min: Math.min.apply(null, vals), max: Math.max.apply(null, vals) };
+    return res;
+  }
+
+  /* ---------- Linearity (Doğrusallık) ---------- */
+  function linearity(refs, D, tol, procSigma) {
+    const xs = [], ys = [];
+    refs.forEach((rv, p) => D[p].forEach(v => { xs.push(rv); ys.push(v - rv); }));
+    const N = xs.length, xb = mean(xs), yb = mean(ys);
+    let Sxx = 0, Sxy = 0, Syy = 0;
+    for (let i = 0; i < N; i++) { Sxx += (xs[i] - xb) ** 2; Sxy += (xs[i] - xb) * (ys[i] - yb); Syy += (ys[i] - yb) ** 2; }
+    if (!(Sxx > 0)) return { error: 'Referans değerlerinin en az ikisi birbirinden farklı olmalıdır.' };
+    const a = Sxy / Sxx, b = yb - a * xb;
+    let SSE = 0; for (let i = 0; i < N; i++) SSE += (ys[i] - (b + a * xs[i])) ** 2;
+    const df = N - 2, s = Math.sqrt(SSE / df);
+    const tc = tInv(0.05, df);
+    const seA = s / Math.sqrt(Sxx), seB = s * Math.sqrt(1 / N + xb * xb / Sxx);
+    const tA = seA > 0 ? Math.abs(a) / seA : (Math.abs(a) > 1e-15 ? Infinity : 0);
+    const tB = seB > 0 ? Math.abs(b) / seB : (Math.abs(b) > 1e-15 ? Infinity : 0);
+    const band = x0 => { const h = tc * s * Math.sqrt(1 / N + (x0 - xb) ** 2 / Sxx); const y = b + a * x0; return [y - h, y + h]; };
+    const xmin = Math.min.apply(null, refs), xmax = Math.max.apply(null, refs);
+    let zeroInside = true;
+    for (let q = 0; q <= 200; q++) {
+      const x0 = xmin + (xmax - xmin) * q / 200; const [lo, hi] = band(x0);
+      if (lo > 1e-12 || hi < -1e-12) { zeroInside = false; break; }
+    }
+    const perRef = refs.map((rv, p) => {
+      const bi = D[p].map(v => v - rv), mb = mean(bi), sb = sd(bi), se = sb / Math.sqrt(bi.length);
+      const t = se > 0 ? mb / se : (Math.abs(mb) < 1e-12 ? 0 : Infinity);
+      return { ref: rv, mean: mean(D[p]), bias: mb, sd: sb, t, p: tPval2(Math.abs(t), bi.length - 1),
+        pctTol: tol > 0 ? 100 * Math.abs(mb) / tol : NaN };
+    });
+    return { N, a, b, s, df, tc, seA, seB, tA, tB, pA: tPval2(tA, df), pB: tPval2(tB, df),
+      R2: Syy > 0 ? 1 - SSE / Syy : NaN, band, zeroInside, xs, ys, perRef, xmin, xmax,
+      pctLin: 100 * Math.abs(a), linPV: procSigma > 0 ? Math.abs(a) * 6 * procSigma : NaN,
+      avgBias: yb, pctAvgBiasTol: tol > 0 ? 100 * Math.abs(yb) / tol : NaN, ok: zeroInside };
+  }
+
+  return { D2, D2S1, D3, D4, A2, LIMITS, PRECISIONS, ALPHA_INT,
+    fPval, tPval2, tInv, mean, sd, rangeOf, decimalsOf, normalizeRaw, validateValue, liveCheck, recommend,
+    designMethod, anova, xbarR, metrics, metricsXR, decide, bias, linearity };
+})();
+
+
+/* =====================================================================
+   UYGULAMA DURUMU, YARDIMCILAR, VERİ GİRİŞİ
+   ===================================================================== */
+'use strict';
+const STORE_KEY = 'msa_aiag4_analiz_v1';
+const OP_COLORS = ['#2A78D6', '#EB6834', '#1BAF7A', '#EDA100', '#E87BA4'];
+const VERDICT_TXT = { OK: 'UYGUN', COND: 'ŞARTLI UYGUN', NOK: 'UYGUN DEĞİL', NA: 'DEĞERLENDİRİLEMEZ' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const num = s => { const v = parseFloat(MSA.normalizeRaw(s)); return isFinite(v) ? v : NaN; };
+const dec = () => MSA.decimalsOf(S.info.precision);
+
+function fmt(v, d) {
+  if (v === Infinity) return '∞';
+  if (v == null || isNaN(v)) return '—';
+  return (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d);
+}
+function fmtSig(v) { // küçük varyans değerleri için
+  if (v == null || isNaN(v)) return '—';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 1) return v.toFixed(4);
+  const d = Math.min(14, Math.ceil(-Math.log10(a)) + 3);
+  return v.toFixed(d);
+}
+const fmtPct = v => v === Infinity ? '∞' : (v == null || isNaN(v) ? '—' : v.toFixed(2));
+const fmtP = p => (p == null || isNaN(p)) ? '—' : (p < 0.001 ? '< 0.001' : p.toFixed(3));
+const fmtDateTR = iso => { if (!iso) return '—'; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m ? m[3] + '.' + m[2] + '.' + m[1] : iso; };
+const clsPct = p => isNaN(p) ? '' : (p < 10 ? 'c-OK' : (p <= 30 ? 'c-COND' : 'c-NOK'));
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast'; }, err ? 7000 : 3500);
+}
+
+/* ---------- Durum ---------- */
+function blankState() {
+  return {
+    v: 1,
+    info: { company: '', deviceType: 'Kumpas', deviceNo: '', serialNo: '', calDate: '', precision: '0.01', unit: 'mm',
+      partNo: '', partName: '', charName: '', charClass: 'Standart', tolMode: 'limits', nominal: '', lsl: '', usl: '',
+      tolUp: '', tolDown: '', studyDate: todayISO(), preparedBy: '', approvedBy: '', notes: '' },
+    design: { k: 3, n: 3, r: 10, operators: ['Operatör A', 'Operatör B', 'Operatör C', 'Operatör D', 'Operatör E'],
+      parts: Array.from({ length: MSA.LIMITS.nMax }, (_, i) => String(i + 1)), intMode: 'auto', basis: 'MAX', tvSource: 'parts', procSigma: '' },
+    data: [],
+    bias: { ref: '', refSource: 'Kalibre ölçü bloğu', operator: '', m: 15, values: [] },
+    lin: { g: 5, m: 10, refs: [], values: [] },
+    ui: { tab: 'data' }
+  };
+}
+function sampleState() {
+  const s = blankState();
+  const nextYear = new Date(); nextYear.setMonth(nextYear.getMonth() + 9);
+  Object.assign(s.info, {
+    company: 'Örnek Otomotiv San. — Talaşlı İmalat', deviceType: 'Kumpas', deviceNo: 'KMP-014', serialNo: 'SN 21-48713',
+    calDate: nextYear.toISOString().slice(0, 10), precision: '0.01', partNo: '4410-208-01', partName: 'Mil burcu',
+    charName: 'Ø25 dış çap', charClass: 'Standart', tolMode: 'nominal', nominal: '25.00', tolUp: '0.20', tolDown: '0.20',
+    lsl: '24.80', usl: '25.20', preparedBy: 'Kalite Mühendisi', notes: 'Ölçüm 20±2 °C ortamda, parçalar rastgele sırayla ve parça numaraları gizlenerek ölçülmüştür.'
+  });
+  s.design.operators = ['Ahmet Y.', 'Mehmet K.', 'Ayşe D.', 'Operatör D', 'Operatör E'];
+  s.data = [[["24.88","24.88","24.88","24.88","24.89","24.88","24.88","24.88","24.89","24.88"],["25.01","25.01","25.01","25.00","25.01","25.00","25.00","25.01","25.01","25.01"],["25.12","25.11","25.12","25.11","25.12","25.12","25.12","25.12","25.12","25.12"]],[["24.89","24.88","24.89","24.89","24.88","24.88","24.89","24.89","24.88","24.89"],["25.01","25.01","25.01","25.01","25.01","25.00","25.01","25.01","25.01","25.01"],["25.13","25.12","25.12","25.13","25.12","25.12","25.12","25.12","25.12","25.13"]],[["24.89","24.88","24.88","24.88","24.88","24.89","24.89","24.88","24.89","24.88"],["25.00","25.00","25.00","25.00","25.01","25.00","25.00","25.00","25.01","25.01"],["25.12","25.12","25.12","25.12","25.12","25.12","25.12","25.12","25.12","25.11"]]];
+  s.bias = { ref: '25.000', refSource: 'Kalibre ölçü bloğu 25 mm (Grade 1)', operator: 'Ahmet Y.', m: 15,
+    values: ["25.00","25.01","25.00","24.99","25.00","25.00","25.01","25.00","24.99","25.00","25.01","25.00","25.00","24.99","25.00"] };
+  s.lin = { g: 5, m: 10, refs: ['10.000', '25.000', '50.000', '75.000', '100.000'], values: [
+    ["10.00","10.01","10.00","9.99","10.00","10.00","10.01","10.00","9.99","10.00"],
+    ["25.00","25.01","25.00","25.00","24.99","25.00","25.01","25.00","25.00","25.00"],
+    ["50.00","50.01","50.00","49.99","50.00","50.01","50.00","50.00","50.01","50.00"],
+    ["75.01","75.00","75.00","75.00","74.99","75.00","75.01","75.00","75.00","75.00"],
+    ["100.01","100.00","100.00","100.01","100.00","99.99","100.01","100.00","100.01","100.00"]] };
+  return s;
+}
+function mergeState(saved) {
+  const s = blankState();
+  if (!saved || typeof saved !== 'object') return s;
+  Object.assign(s.info, saved.info || {});
+  Object.assign(s.design, saved.design || {});
+  ['k', 'n', 'r'].forEach(key => { s.design[key] = parseInt(s.design[key], 10) || blankState().design[key]; });
+  s.design.k = Math.min(Math.max(s.design.k, 1), MSA.LIMITS.kMax);
+  s.design.n = Math.min(Math.max(s.design.n, 1), MSA.LIMITS.nMax);
+  s.design.r = Math.min(Math.max(s.design.r, 1), MSA.LIMITS.rMax);
+  while (s.design.operators.length < MSA.LIMITS.kMax) s.design.operators.push('Operatör ' + String.fromCharCode(65 + s.design.operators.length));
+  while (s.design.parts.length < MSA.LIMITS.nMax) s.design.parts.push(String(s.design.parts.length + 1));
+  s.data = Array.isArray(saved.data) ? saved.data : [];
+  Object.assign(s.bias, saved.bias || {});
+  Object.assign(s.lin, saved.lin || {});
+  Object.assign(s.ui, saved.ui || {});
+  if (MSA.PRECISIONS.indexOf(String(s.info.precision)) < 0) s.info.precision = '0.01';
+  return s;
+}
+let S = null;
+let CUR = null; // son hesaplama sonucu
+
+function resizeData() {
+  const { k, n, r } = S.design, D = [];
+  for (let i = 0; i < k; i++) { D.push([]); for (let j = 0; j < n; j++) { D[i].push([]); for (let m = 0; m < r; m++) {
+    const v = S.data[i] && S.data[i][j] && S.data[i][j][m]; D[i][j].push(v == null ? '' : String(v)); } } }
+  S.data = D;
+  const bm = S.bias.m, bv = []; for (let q = 0; q < bm; q++) bv.push(S.bias.values[q] == null ? '' : String(S.bias.values[q]));
+  S.bias.values = bv;
+  const { g, m: lm } = S.lin, lr = [], lv = [];
+  for (let p = 0; p < g; p++) { lr.push(S.lin.refs[p] == null ? '' : String(S.lin.refs[p])); lv.push([]);
+    for (let q = 0; q < lm; q++) lv[p].push(S.lin.values[p] && S.lin.values[p][q] != null ? String(S.lin.values[p][q]) : ''); }
+  S.lin.refs = lr; S.lin.values = lv;
+}
+
+/* ---------- Kayıt ---------- */
+let saveTimer = null;
+function saveDraft() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); const d = new Date();
+      $('saveState').textContent = 'Taslak kaydedildi · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+    } catch (e) { $('saveState').textContent = 'Taslak kaydedilemedi (tarayıcı belleği kapalı)'; }
+  }, 400);
+}
+function loadDraft() {
+  try { const t = localStorage.getItem(STORE_KEY); if (t) return mergeState(JSON.parse(t)); } catch (e) { /* yoksay */ }
+  return null;
+}
+
+/* ---------- Tolerans & tavsiye ---------- */
+function tolInfo() {
+  const I = S.info; let lsl, usl, nom = num(I.nominal);
+  if (I.tolMode === 'nominal') { const up = Math.abs(num(I.tolUp)), dn = Math.abs(num(I.tolDown)); usl = nom + up; lsl = nom - dn; }
+  else { lsl = num(I.lsl); usl = num(I.usl); }
+  const T = usl - lsl;
+  return { lsl, usl, nom, T: T > 0 ? T : NaN, valid: T > 0, rec: T > 0 ? MSA.recommend(T, I.deviceType) : null };
+}
+function calStatus() {
+  const d = S.info.calDate; if (!d) return { s: 'none', txt: 'Kalibrasyon tarihi girilmedi' };
+  const now = new Date(todayISO() + 'T00:00:00'), cd = new Date(d + 'T00:00:00');
+  const days = Math.round((cd - now) / 86400000);
+  if (isNaN(days)) return { s: 'none', txt: 'Geçersiz tarih' };
+  if (days < 0) return { s: 'bad', txt: 'Kalibrasyon süresi ' + (-days) + ' gün önce dolmuş', days };
+  if (days <= 30) return { s: 'warn', txt: 'Kalibrasyon ' + days + ' gün içinde sona eriyor', days };
+  return { s: 'ok', txt: 'Kalibrasyon geçerli (' + fmtDateTR(d) + ')', days };
+}
+function precisionCheck(tol) {
+  if (!tol.valid) return null;
+  const p = parseFloat(S.info.precision), max = tol.T / 10;
+  return { ok: p <= max + 1e-12, p, max };
+}
+
+function renderTolCalc() {
+  const tol = tolInfo(), u = S.info.unit, d = Math.max(dec(), 3);
+  let h = '<div class="calc"><table>';
+  h += '<tr><td>Alt limit (LSL)</td><td class="n">' + fmt(tol.lsl, d) + ' ' + esc(u) + '</td></tr>';
+  h += '<tr><td>Üst limit (USL)</td><td class="n">' + fmt(tol.usl, d) + ' ' + esc(u) + '</td></tr>';
+  h += '<tr><td><b>Toplam tolerans (USL − LSL)</b></td><td class="n">' + fmt(tol.T, d) + ' ' + esc(u) + '</td></tr>';
+  h += '<tr><td>1/10 kuralı: önerilen maks. hassasiyet</td><td class="n">' + (tol.valid ? fmt(tol.T / 10, d + 1) + ' ' + esc(u) : '—') + '</td></tr>';
+  h += '</table></div>';
+  if (!tol.valid) {
+    h += '<div class="msg warn">Toleransı girin (LSL &lt; USL veya nominal ± tolerans). %Tolerans ve hassasiyet tavsiyesi tolerans girildiğinde hesaplanır.</div>';
+  } else {
+    const pc = precisionCheck(tol), rec = tol.rec;
+    h += '<div class="msg info"><b>Tavsiye:</b> ' + (rec.best ? 'En az <b>' + rec.best + ' ' + esc(u) + '</b> hassasiyetli cihaz. ' : '') + esc(rec.device) + '</div>';
+    if (pc.ok) h += '<div class="msg ok">Seçili hassasiyet <b>' + S.info.precision + ' ' + esc(u) + '</b> ≤ ' + fmt(pc.max, d + 1) + ' → 1/10 kuralı sağlanıyor.</div>';
+    else h += '<div class="msg bad"><b>UYARI:</b> Seçili hassasiyet <b>' + S.info.precision + ' ' + esc(u) + '</b>, önerilen eşik ' + fmt(pc.max, d + 1) + ' ' + esc(u) +
+      ' değerinden büyük. Cihaz bu tolerans için yetersiz çözünürlüğe sahip (AIAG 1/10 kuralı); ndc ve %GRR olumsuz etkilenir.</div>';
+  }
+  $('tolCalc').innerHTML = h;
+  const cs = calStatus();
+  $('calChip').innerHTML = cs.s === 'none' ? '<span class="chip" style="color:#667085;border-color:#D0D5DD">Kalibrasyon: —</span>' :
+    '<span class="chip b-' + (cs.s === 'ok' ? 'OK' : cs.s === 'warn' ? 'COND' : 'NOK') + '">' + esc(cs.txt) + '</span>';
+  document.querySelectorAll('#tolModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.info.tolMode));
+  document.querySelectorAll('.tm-limits').forEach(e => e.classList.toggle('hidden', S.info.tolMode !== 'limits'));
+  document.querySelectorAll('.tm-nominal').forEach(e => e.classList.toggle('hidden', S.info.tolMode !== 'nominal'));
+  document.querySelectorAll('.tv-proc').forEach(e => e.classList.toggle('hidden', S.design.tvSource !== 'process'));
+}
+
+/* ---------- Form bağlama ---------- */
+function getPath(p) { return p.split('.').reduce((o, k) => o[k], S); }
+function setPath(p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; }
+function syncForm() {
+  document.querySelectorAll('[data-bind]').forEach(el => { const v = getPath(el.dataset.bind); el.value = v == null ? '' : v; });
+  $('selK').value = S.design.k; $('selN').value = S.design.n; $('selR').value = S.design.r;
+  $('selBiasM').value = S.bias.m; $('selLinG').value = S.lin.g; $('selLinM').value = S.lin.m;
+  renderOpNames();
+}
+function fillSelect(sel, from, to, fmtFn) {
+  let h = ''; for (let i = from; i <= to; i++) h += '<option value="' + i + '">' + (fmtFn ? fmtFn(i) : i) + '</option>';
+  sel.innerHTML = h;
+}
+function renderOpNames() {
+  let h = '';
+  for (let i = 0; i < S.design.k; i++) h += '<div class="inline" style="margin-bottom:3px"><span style="flex:0 0 12px;height:12px;background:' + OP_COLORS[i] + ';border:1px solid #fff;outline:1px solid #D0D5DD"></span><input type="text" data-op="' + i + '" value="' + esc(S.design.operators[i]) + '"></div>';
+  $('opNames').innerHTML = h;
+}
+
+/* ---------- Ölçüm tablosu ---------- */
+function renderGrid() {
+  const { k, n, r } = S.design;
+  let h = '<table class="dgrid"><thead><tr><th>Operatör</th><th>Parça</th>';
+  for (let m = 0; m < r; m++) h += '<th class="n">Tekrar ' + (m + 1) + '</th>';
+  h += '<th class="n">Ortalama</th><th class="n">Aralık (R)</th></tr></thead><tbody>';
+  for (let i = 0; i < k; i++) {
+    for (let j = 0; j < n; j++) {
+      h += '<tr class="' + (j === 0 ? 'opstart' : '') + '"><td class="lbl op">' + (j === 0 ? '<span style="display:inline-block;width:9px;height:9px;background:' + OP_COLORS[i] + ';margin-right:6px"></span>' + esc(S.design.operators[i]) : '') + '</td>';
+      h += '<td class="lbl">' + esc(S.design.parts[j]) + '</td>';
+      for (let m = 0; m < r; m++) h += '<td><input class="cell" data-g="grr" data-i="' + i + '" data-j="' + j + '" data-m="' + m + '" value="' + esc(S.data[i][j][m]) + '" inputmode="decimal" autocomplete="off" spellcheck="false"></td>';
+      h += '<td class="stat" id="avg-' + i + '-' + j + '"></td><td class="stat" id="rng-' + i + '-' + j + '"></td></tr>';
+    }
+    h += '<tr class="sumrow"><td colspan="' + (r + 4) + '" id="opsum-' + i + '"></td></tr>';
+  }
+  h += '</tbody></table>';
+  $('gridHost').innerHTML = h;
+  document.querySelectorAll('#gridHost input.cell').forEach(el => markCell(el, false));
+}
+
+/** Tek hücreyi doğrular, sınıf ve ipucunu ayarlar. format=true ise biçimlendirir. */
+function markCell(el, format) {
+  const prec = S.info.precision;
+  const v = MSA.validateValue(el.value, prec);
+  el.classList.remove('bad', 'empty');
+  el.title = '';
+  if (v.empty) { el.classList.add('empty'); return v; }
+  if (v.error) { el.classList.add('bad'); el.title = v.error; return v; }
+  if (format && el.value !== v.formatted) {
+    const before = el.value; el.value = v.formatted; writeCell(el, v.formatted);
+    if (v.padded) flashFixed(el, before, v.formatted);
+  }
+  return v;
+}
+function flashFixed(el, before, after) {
+  el.classList.add('fixed'); setTimeout(() => el.classList.remove('fixed'), 1400);
+  lastFix = '"' + before + '" → ' + after + ' (eksik ondalık basamak ' + S.info.precision + ' hassasiyetine göre tamamlandı)';
+}
+let lastFix = '';
+function writeCell(el, val) {
+  const g = el.dataset.g;
+  if (g === 'grr') S.data[+el.dataset.i][+el.dataset.j][+el.dataset.m] = val;
+  else if (g === 'bias') S.bias.values[+el.dataset.q] = val;
+  else if (g === 'lin') S.lin.values[+el.dataset.p][+el.dataset.q] = val;
+}
+function sanitizeTyping(el) {
+  const c = el.value.replace(/[^0-9.,\-+]/g, '');
+  if (c !== el.value) { const pos = el.selectionStart - (el.value.length - c.length); el.value = c; try { el.setSelectionRange(pos, pos); } catch (e) { } }
+}
+
+/** Hassasiyet değişince tüm hücreleri yeniden biçimlendir (geçerli olanlar) */
+function reformatAll() {
+  const prec = S.info.precision;
+  const re = s => { const v = MSA.validateValue(s, prec); return v.ok ? v.formatted : s; };
+  S.data = S.data.map(a => a.map(b => b.map(re)));
+  S.bias.values = S.bias.values.map(re);
+  S.lin.values = S.lin.values.map(a => a.map(re));
+}
+
+function updateGridStats() {
+  const { k, n, r } = S.design, prec = S.info.precision, d = dec();
+  for (let i = 0; i < k; i++) {
+    const rs = [], ms = [];
+    for (let j = 0; j < n; j++) {
+      const vals = S.data[i][j].map(s => MSA.validateValue(s, prec)).filter(v => v.ok).map(v => v.value);
+      const full = vals.length === r;
+      const a = $('avg-' + i + '-' + j), g = $('rng-' + i + '-' + j);
+      if (a) a.textContent = vals.length ? fmt(MSA.mean(vals), d + 3) : '';
+      if (g) g.textContent = full && r >= 2 ? fmt(MSA.rangeOf(vals), d) : '';
+      if (full) { ms.push(MSA.mean(vals)); if (r >= 2) rs.push(MSA.rangeOf(vals)); }
+    }
+    const el = $('opsum-' + i);
+    if (el) el.innerHTML = esc(S.design.operators[i]) + ' — X̄<sub>' + 'op' + '</sub> = <b>' + (ms.length === n ? fmt(MSA.mean(ms), d + 4) : '—') +
+      '</b> &nbsp;·&nbsp; R̄<sub>op</sub> = <b>' + (rs.length === n ? fmt(MSA.mean(rs), d + 4) : '—') + '</b>';
+  }
+}
+
+function renderValidationBar() {
+  const R = CUR, vb = $('vbar'), ul = $('verrs');
+  const okCount = R.total - R.errors.length - R.empty;
+  let h = '<span>Toplam hücre: <b>' + R.total + '</b></span><span class="ok">Geçerli: ' + okCount + '</span>';
+  if (R.empty) h += '<span>Boş: <b>' + R.empty + '</b></span>';
+  if (R.errors.length) h += '<span class="bad">Hatalı: ' + R.errors.length + ' — hesaplama durduruldu</span>';
+  else if (!R.empty) h += '<span class="ok">✓ Tüm veriler ' + S.info.precision + ' ' + esc(S.info.unit) + ' hassasiyetine uygun</span>';
+  if (lastFix) h += '<span class="hint">Son düzeltme: ' + esc(lastFix) + '</span>';
+  vb.innerHTML = h;
+  if (R.errors.length) {
+    ul.classList.remove('hidden');
+    ul.innerHTML = R.errors.slice(0, 40).map(e => '<li><a data-goto="' + e.i + '-' + e.j + '-' + e.m + '">' + esc(S.design.operators[e.i]) + ' · Parça ' + esc(S.design.parts[e.j]) + ' · Tekrar ' + (e.m + 1) +
+      '</a>: "' + esc(e.raw) + '" — ' + esc(e.msg) + '</li>').join('') + (R.errors.length > 40 ? '<li>… ve ' + (R.errors.length - 40) + ' hata daha</li>' : '');
+  } else { ul.classList.add('hidden'); ul.innerHTML = ''; }
+  const c = $('tabErrCnt'); c.textContent = R.errors.length; c.classList.toggle('hidden', !R.errors.length);
+}
+
+function renderPartSummary() {
+  const R = CUR, d = dec();
+  if (!R.ready) { $('partSummary').innerHTML = '<span class="hint">Tüm hücreler geçerli olduğunda hesaplanır.</span>'; return; }
+  const xr = R.xr;
+  let h = '<table class="t"><tr><th>Parça</th>' + S.design.parts.slice(0, S.design.n).map(p => '<th class="n">' + esc(p) + '</th>').join('') + '<th class="n">X̿</th><th class="n">R<sub>p</sub></th></tr>';
+  h += '<tr><td>Ortalama</td>' + xr.partMean.map(v => '<td class="n">' + fmt(v, d + 3) + '</td>').join('') + '<td class="n">' + fmt(xr.grand, d + 4) + '</td><td class="n">' + fmt(xr.Rp, d + 3) + '</td></tr>';
+  if (R.tol.valid) h += '<tr><td>Tolerans konumu</td>' + xr.partMean.map(v => '<td class="n">' + fmt(100 * (v - R.tol.lsl) / R.tol.T, 0) + '%</td>').join('') + '<td></td><td class="n">' + fmt(100 * xr.Rp / R.tol.T, 0) + '% T</td></tr>';
+  h += '</table><div class="cap">Tolerans konumu: 0% = LSL, 100% = USL. Numune parçaların tolerans/proses aralığını kapsaması ndc güvenilirliği için önemlidir.</div>';
+  $('partSummary').innerHTML = h;
+}
+
+/* ---------- Klavye gezinme & yapıştırma ---------- */
+function gridCells(group) { return Array.from(document.querySelectorAll('input.cell[data-g="' + group + '"]')); }
+function onCellKey(e) {
+  const el = e.target; if (!el.classList.contains('cell')) return;
+  const cells = gridCells(el.dataset.g), idx = cells.indexOf(el);
+  let cols;
+  if (el.dataset.g === 'grr') cols = S.design.r; else if (el.dataset.g === 'bias') cols = 3; else cols = S.lin.g;
+  let t = null;
+  if (e.key === 'Enter') t = e.shiftKey ? idx - 1 : idx + 1;
+  else if (e.key === 'ArrowDown') t = idx + cols;
+  else if (e.key === 'ArrowUp') t = idx - cols;
+  else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length) t = idx + 1;
+  else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) t = idx - 1;
+  if (t !== null && cells[t]) { e.preventDefault(); markCell(el, true); cells[t].focus(); cells[t].select(); }
+}
+function isNumLike(s) { return /^[-+]?\d*[.,]?\d+$/.test(String(s).trim().replace(/\s/g, '')) || /^[-+]?\d+[.,]$/.test(String(s).trim()); }
+
+function onGridPaste(e) {
+  const el = e.target; if (!el.classList.contains('cell') || el.dataset.g !== 'grr') return;
+  const text = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/[\t\n]/.test(text.trim())) return; // tek değer: normal yapıştırma
+  e.preventDefault();
+  const { k, n, r } = S.design;
+  let row = (+el.dataset.i) * n + (+el.dataset.j), col0 = +el.dataset.m, filled = 0;
+  const lines = text.replace(/\r/g, '').split('\n'); while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+  for (const line of lines) {
+    let cells = line.split('\t').map(s => s.trim());
+    if (!cells.some(isNumLike)) continue; // başlık satırı
+    if (col0 === 0 && cells.length >= r + 2 && !isNumLike(cells[0])) cells = cells.slice(2);
+    else if (col0 === 0 && cells.length === r + 2) cells = cells.slice(2);
+    if (row >= k * n) break;
+    const i = Math.floor(row / n), j = row % n;
+    for (let c = 0; c < cells.length && col0 + c < r; c++) { S.data[i][j][col0 + c] = MSA.normalizeRaw(cells[c]); filled++; }
+    row++;
+  }
+  reformatAll(); renderGrid(); recompute();
+  toast(filled + ' değer yapıştırıldı ve ' + S.info.precision + ' hassasiyetine göre doğrulandı.');
+}
+
+/* =====================================================================
+   HESAPLAMA, METOT SEÇİMİ, KARAR MOTORU, SONUÇLAR, GRAFİKLER
+   ===================================================================== */
+function compute() {
+  const { k, n, r } = S.design, prec = S.info.precision;
+  const errors = []; let empty = 0; const X = [];
+  for (let i = 0; i < k; i++) { X.push([]); for (let j = 0; j < n; j++) { X[i].push([]); for (let m = 0; m < r; m++) {
+    const raw = S.data[i][j][m], v = MSA.validateValue(raw, prec);
+    if (v.empty) empty++; else if (v.error) errors.push({ i, j, m, raw, msg: v.error }); else X[i][j].push(v.value);
+  } } }
+  const tol = tolInfo();
+  const method = MSA.designMethod(k, n, r);
+  const procSigma = S.design.tvSource === 'process' ? num(S.design.procSigma) : 0;
+  const R = { k, n, r, method, errors, empty, total: k * n * r, tol, procSigma: procSigma > 0 ? procSigma : 0,
+    procSigmaMissing: S.design.tvSource === 'process' && !(procSigma > 0), X };
+  R.ready = !errors.length && !empty && method !== 'NONE';
+  if (R.ready) {
+    R.an = MSA.anova(X, k, n, r, S.design.intMode);
+    R.xr = MSA.xbarR(X, k, n, r);
+    R.m = MSA.metrics(R.an.vc, tol.T, R.procSigma);
+    R.mx = MSA.metricsXR(R.xr, tol.T, R.procSigma);
+    R.designValid = method === 'FULL' || method === 'REPEAT_ONLY' || (method === 'SINGLE_PART' && R.procSigma > 0);
+    R.dec = MSA.decide(R.m, S.design.basis, tol.T);
+    if (!R.designValid) R.dec.verdict = 'NA';
+    R.rc = rootCause(R);
+  }
+  return R;
+}
+
+/* ---------- Metot açıklaması ---------- */
+function methodInfo(R) {
+  const { k, n, r, method } = R;
+  const o = { name: '', badge: 'NA', why: [], notes: [] };
+  if (method === 'FULL') {
+    o.name = 'İki Yönlü ANOVA (Parça × Operatör) + Ortalama & Aralık (Xbar-R) karşılaştırması'; o.badge = 'OK';
+    o.why.push('k = ' + k + ' ≥ 2, n = ' + n + ' ≥ 2, r = ' + r + ' ≥ 2: Tekrarlanabilirlik (EV), operatör (AV) ve Parça × Operatör etkileşimi ayrı ayrı tahmin edilebilir.');
+    o.why.push('AIAG MSA 4. Baskı tercih edilen yöntem ANOVA’dır (etkileşimi ayrıştırır, daha doğru varyans tahmini). Xbar-R yalnızca karşılaştırma amaçlı raporlanır.');
+    o.why.push('Etkileşim modeli: ' + (S.design.intMode === 'auto' ? 'otomatik — Parça × Operatör p ≥ ' + MSA.ALPHA_INT + ' ise etkileşim terimi hataya havuzlanır.' : S.design.intMode === 'always' ? 'her zaman etkileşimli.' : 'her zaman etkileşimsiz (havuzlanmış).'));
+  } else if (method === 'REPEAT_ONLY') {
+    o.name = 'Tek Yönlü ANOVA — yalnızca Tekrarlanabilirlik (EV) + Parça Varyasyonu'; o.badge = 'COND';
+    o.why.push('k = 1: Operatörler arası fark (AV) hesaplanamaz; GRR = EV kabul edilir.');
+    o.notes.push('Bu tasarım yalnızca operatör etkisinin olmadığı otomatik/fikstürlü ölçüm sistemleri için uygundur. Elle kullanılan kumpas/mikrometrede en az 2 (tercihen 3) operatör gerekir.');
+  } else if (method === 'NOREP') {
+    o.name = 'Tekrarsız İki Yönlü ANOVA — yalnızca gösterge'; o.badge = 'NOK';
+    o.why.push('r = 1: Her operatör her parçayı bir kez ölçmüş; tekrarlanabilirlik ve etkileşim birbirinden ayrıştırılamaz.');
+    o.notes.push('Çalışma tasarımı GRR kararı için yetersiz. Her parça her operatör tarafından en az 2 (tercihen 3) kez ölçülmelidir.');
+  } else if (method === 'SINGLE_PART') {
+    o.name = 'Tek Parça — Tekrarlanabilirlik' + (k >= 2 ? ' + Operatör' : '') + ' (Parça varyasyonu yok)'; o.badge = R.procSigma > 0 ? 'COND' : 'NOK';
+    o.why.push('n = 1: Parça varyasyonu (PV) tahmin edilemez; %TV ve ndc yalnızca geçmiş proses σ girilirse hesaplanabilir.');
+    o.notes.push('Tek referans parça ile cihaz değerlendirmesi için “Bias” sekmesini kullanın. GRR için en az 5, tercihen 10 parça gerekir.');
+  } else {
+    o.name = 'Analiz yapılamaz'; o.badge = 'NOK';
+    o.why.push('k = ' + k + ', n = ' + n + ', r = ' + r + ': Varyasyon kaynaklarını ayırmak için yeterli veri yok (r = 1 iken en az 2 operatör ve 2 parça gerekir).');
+  }
+  if (n >= 2 && n < 10) o.notes.push('n = ' + n + ' parça: AIAG en az 10 parça önerir. PV yalnızca ' + (n - 1) + ' serbestlik derecesiyle tahmin edilir; PV ve ndc güven aralıkları çok geniştir' + (n <= 5 ? ' — ndc sonucu tek başına güvenilir değildir' : '') + '. Karar için %Tolerans bazını ve/veya geçmiş proses σ değerini kullanın; n < 10 ile yapılan çalışmada denetimde müşteri onayı/gerekçe sorulabilir.');
+  if (k === 2 && method === 'FULL') o.notes.push('k = 2: Operatör varyasyonu tek serbestlik derecesiyle tahmin edilir; mümkünse 3 operatör kullanın.');
+  if (r > 3 && (method === 'FULL' || method === 'REPEAT_ONLY')) o.notes.push('r = ' + r + ': Tekrarlanabilirlik güçlü tahmin edilir. Xbar-R aralık yönteminin verimi r > 8 için düşer; karar ANOVA sonucuna dayanır.');
+  if (R.procSigmaMissing) o.notes.push('TV kaynağı “geçmiş proses σ” seçili fakat geçerli σ girilmedi — çalışma parçaları kullanılıyor.');
+  return o;
+}
+function renderMethod(R) {
+  const o = methodInfo(R);
+  $('methodBadge').innerHTML = '<span class="badge b-' + o.badge + '">k=' + R.k + ' · n=' + R.n + ' · r=' + R.r + ' · N=' + R.total + '</span>';
+  let h = '<div class="method"><span class="mk">Seçilen metot</span><span class="mv">' + esc(o.name) + '</span>';
+  h += '<span class="mk">Gerekçe</span><span class="mv" style="font-weight:400"><ul>' + o.why.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></span>';
+  if (o.notes.length) h += '<span class="mk">Denetçi notu</span><span class="mv" style="font-weight:400"><ul>' + o.notes.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></span>';
+  h += '</div>';
+  $('methodBox').innerHTML = h;
+  return o;
+}
+
+/* ---------- Kök neden & aksiyon motoru ---------- */
+const ACT = {
+  EV: {
+    'Kumpas': [
+      'Kumpas çenelerinin aşınmasını ve paralelliğini kalibre ölçü bloğu ile çenenin uç, orta ve dip bölgesinde kontrol edin; aşınmış/çentikli çeneyi tamire veya hurdaya ayırın.',
+      'Kayar çene boşluğunu (gib ayar vidası) ve kilit vidasını kontrol edin; oynayan çene tekrarlanabilirliği doğrudan bozar.',
+      'Ölçüm kuvvetini (el baskısı) standardize edin: parçayı çene dibine yakın ölçün (Abbe hatası), hafif ve sabit kuvvet uygulayın; gerekirse sabit kuvvetli kumpas kullanın.',
+      'Her ölçüm öncesi çeneleri temizleyip sıfırlayın; dijital kumpasta pil seviyesini ve cetvel/sensör kirlenmesini kontrol edin.',
+      'Parça form hatası (ovalite, koniklik, çapak) tekrarlar arasında farklı noktaların ölçülmesine yol açar: ölçüm noktasını/yönünü işaretleyin veya fikstür kullanın.',
+      'Parçaları ve cihazı ortam sıcaklığında dengelemeden ölçmeyin (20 °C referans; el ve talaşlı imalat ısısı).'
+    ],
+    'Mikrometre': [
+      'Ölçüm kuvvetini yalnızca cırcır (ratchet) veya sürtünme yüksüğü ile uygulayın; “her ölçümde 3 tık” gibi sabit kuralı iş talimatına yazın.',
+      'Örs ve mil ölçüm yüzeylerinin düzlemselliğini/paralelliğini optik paralel ile kontrol edin; aşınma veya çizik varsa kalibrasyona/tamire gönderin.',
+      'Sıfır ayarını ayar mastarı/ölçü bloğu ile doğrulayın; ölçüm sırasında mil kilidinin açık olduğundan emin olun.',
+      'Mikrometreyi ısı yalıtım pedinden tutun veya mikrometre standı kullanın; elden ısı transferi (özellikle 0.001 mm’de) tekrarlanabilirliği bozar.',
+      'Ölçüm yüzeylerini ve parçayı her ölçüm öncesi temizleyin (yağ, talaş, toz).',
+      'Parça form hatası (ovalite/koniklik) varsa ölçüm kesitini ve açısını tanımlayın; V-blok veya fikstür kullanın.'
+    ],
+    'Diğer Değişken Cihaz': [
+      'Cihazın kalibrasyon/bakım durumunu ve temas uçlarının aşınmasını kontrol edin.',
+      'Ölçüm kuvvetini ve parça konumlandırmayı fikstür ile standart hale getirin.',
+      'Parça form hatasını ve ortam koşullarını (sıcaklık, titreşim, kir, ışık) kontrol edin.',
+      'Cihazın sıfırlama/master ayar sıklığını gözden geçirin.'
+    ]
+  },
+  AV: {
+    common: [
+      'Ölçüm talimatını ölçüm noktası, yönü, ölçüm sayısı ve okuma/yuvarlama kuralı ile görsel (fotoğraflı) hale getirin.',
+      'Operatörlere uygulamalı ölçüm tekniği eğitimi verin, yetkinliği kayıt altına alın (IATF 16949 7.2) ve eğitim sonrası çalışmayı tekrarlayın.',
+      'Ölçüm noktası farklılığını önlemek için parçada ölçüm bölgesini işaretleyin veya basit bir konumlandırma fikstürü kullanın.'
+    ],
+    'Kumpas': [
+      'Kumpasta el baskısı farkı en sık AV nedenidir: “hafif ve sabit kuvvet, çene dibine yakın ölçüm” kuralını tüm operatörler için standart hale getirin.',
+      'Ölçümde çene uçları yerine düz çene yüzeylerinin kullanılmasını sağlayın; dış/iç/derinlik çenelerinin karıştırılmadığını doğrulayın.',
+      'Analog/verniyerli kumpasta paralaks (okuma açısı) hatası için dik bakış kuralını eğitime ekleyin veya dijital kumpasa geçin.'
+    ],
+    'Mikrometre': [
+      'Bazı operatörlerin cırcırı kullanmadan tamburu doğrudan sıkması AV’nin tipik nedenidir: cırcır kullanımını zorunlu kılın.',
+      'Analog mikrometrede manşondaki 0.5 mm çizgisinin kaçırılmasına bağlı okuma hatalarını kontrol edin; dijital mikrometre değerlendirin.',
+      'Mikrometrenin parçaya dik konumlandırılması (eğik tutma) için stand veya V-blok kullanın.'
+    ],
+    'Diğer Değişken Cihaz': ['Operatörler arasında parça bağlama/konumlandırma ve okuma yönteminin aynı olduğunu yerinde gözlemleyerek doğrulayın.']
+  },
+  INT: [
+    'Etkileşim grafiğinde çizgilerin kesiştiği/paralellikten saptığı parçaları belirleyin: bazı operatörler bu parçaları farklı ölçüyor.',
+    'Genellikle parça form hatası + tanımsız ölçüm noktası veya parçaya göre değişen tutuş/konumlandırmadan kaynaklanır; ölçüm kesitini tanımlayın, fikstür kullanın.',
+    'İlgili parçaları operatörlerle birlikte yeniden ölçerek yöntem farkını yerinde gözlemleyin.'
+  ],
+  NDC: [
+    'Numune parçaları prosesin gerçek varyasyonunu (mümkünse tolerans aralığının tamamını) kapsayacak şekilde seçin; art arda üretilmiş benzer parçalar ndc’yi düşürür.',
+    'AIAG MSA 4. Baskı en az 10 parça önerir; parça sayısını artırarak çalışmayı tekrarlayın.',
+    'Ölçüm sistemi proses kontrolü (SPC) için kullanılıyorsa geçmiş proses standart sapmasını “TV kaynağı” olarak girin.',
+    'Cihaz çözünürlüğünün proses varyasyonuna göre yeterli olduğunu doğrulayın (çözünürlük ≤ proses 6σ / 10).'
+  ]
+};
+
+function rootCause(R) {
+  const C = [], A = [], N = [];
+  const dev = S.info.deviceType in ACT.EV ? S.info.deviceType : 'Diğer Değişken Cihaz';
+  const an = R.an, vc = an.vc, m = R.m, xr = R.xr, D = R.dec, u = S.info.unit, d = dec();
+  const v = D.verdict, issue = v === 'COND' || v === 'NOK';
+  const lvl = v === 'NOK' ? 'bad' : v === 'COND' ? 'warn' : 'info';
+  const grr2 = vc.rep + vc.op + vc.int;
+  const shEV = grr2 > 0 ? vc.rep / grr2 : 0, shAV = grr2 > 0 ? (vc.op + vc.int) / grr2 : 0, shINT = grr2 > 0 ? vc.int / grr2 : 0;
+  const addActs = list => list.forEach(a => { if (A.indexOf(a) < 0) A.push(a); });
+
+  // 0. Ön koşullar
+  const cs = calStatus();
+  if (cs.s === 'bad') { C.push({ l: 'bad', t: 'Kalibrasyon süresi dolmuş', x: cs.txt + '. Kalibrasyonu geçersiz cihazla yapılan MSA kabul edilmez (IATF 16949 7.1.5.2.1).' });
+    addActs(['Cihazı kullanımdan çekip kalibrasyona gönderin; kalibrasyon sonrası çalışmayı tekrarlayın ve bu sürede ölçülen ürünler için etki analizi yapın.']); }
+  else if (cs.s === 'warn') C.push({ l: 'warn', t: 'Kalibrasyon bitişi yaklaşıyor', x: cs.txt + '.' });
+  else if (cs.s === 'none') C.push({ l: 'warn', t: 'Kalibrasyon bilgisi eksik', x: 'Rapor için cihazın kalibrasyon geçerlilik tarihini girin (izlenebilirlik kanıtı).' });
+  const pc = precisionCheck(R.tol);
+  if (pc && !pc.ok) { C.push({ l: 'bad', t: 'Çözünürlük 1/10 kuralını sağlamıyor', x: 'Hassasiyet ' + S.info.precision + ' ' + u + ' > önerilen ' + fmt(pc.max, d + 1) + ' ' + u + '. Cihaz tolerans içindeki farkları okuyamaz.' });
+    addActs(['Cihazı en az ' + (R.tol.rec.best || '—') + ' ' + u + ' hassasiyetli bir cihazla değiştirin: ' + R.tol.rec.device]); }
+
+  // 1. Baskın varyasyon kaynağı
+  if (grr2 > 0) {
+    const shTxt = 'GRR varyansının %' + fmt(100 * shEV, 0) + '’i tekrarlanabilirlik (EV), %' + fmt(100 * shAV, 0) + '’i yeniden üretilebilirlik (AV' + (an.includeInt ? ' + etkileşim' : '') + ') kaynaklı.';
+    if (shEV >= 0.6) {
+      C.push({ l: lvl, t: 'Baskın kaynak: Tekrarlanabilirlik (EV) — ekipman/yöntem', x: shTxt + ' Aynı operatör aynı parçayı ölçtüğünde sonuçlar dağılıyor: cihaz durumu, ölçüm kuvveti, parça formu veya ortam etkili.' });
+      if (issue) addActs(ACT.EV[dev]);
+    } else if (shAV >= 0.6) {
+      let worst = 0; an.am.forEach((a, i) => { if (Math.abs(a - an.g) > Math.abs(an.am[worst] - an.g)) worst = i; });
+      const diff = an.am[worst] - an.g;
+      C.push({ l: lvl, t: 'Baskın kaynak: Yeniden Üretilebilirlik (AV) — operatör/yöntem', x: shTxt + ' En büyük sapma: ' + S.design.operators[worst] + ' (genel ortalamadan ' + (diff >= 0 ? '+' : '') + fmt(diff, d + 3) + ' ' + u + ').' + (an.pOp < 0.05 ? ' Operatör etkisi istatistiksel olarak anlamlı (p = ' + fmtP(an.pOp) + ').' : '') });
+      if (issue) { addActs(ACT.AV.common); addActs(ACT.AV[dev]); }
+    } else {
+      C.push({ l: lvl, t: 'EV ve AV birlikte katkı veriyor', x: shTxt + ' Hem cihaz/yöntem hem de operatör farklılığı iyileştirilmelidir.' });
+      if (issue) { addActs(ACT.EV[dev].slice(0, 3)); addActs(ACT.AV.common.slice(0, 2)); addActs(ACT.AV[dev].slice(0, 1)); }
+    }
+  } else {
+    C.push({ l: 'warn', t: 'GRR = 0 hesaplandı', x: 'Tüm tekrarlar ve operatörler aynı değeri vermiş. Bu ideal değil, çözünürlüğün varyasyonu göremediğini gösterir.' });
+  }
+  if (an.pOp < 0.05 && shAV < 0.6 && R.k >= 2) C.push({ l: 'info', t: 'Operatör etkisi istatistiksel olarak anlamlı', x: 'ANOVA operatör p = ' + fmtP(an.pOp) + ' < 0.05; ancak GRR içindeki payı sınırlı (%' + fmt(100 * vc.op / grr2, 0) + ').' });
+
+  // 2. Etkileşim
+  if (R.method === 'FULL') {
+    if (an.pInt < 0.05) { C.push({ l: issue ? 'warn' : 'info', t: 'Parça × Operatör etkileşimi anlamlı (p = ' + fmtP(an.pInt) + ')', x: 'Operatörlerin ölçüm farkı parçaya göre değişiyor; GRR’nin %' + fmt(100 * shINT, 0) + '’i etkileşimden.' }); if (issue || shINT > 0.25) addActs(ACT.INT); }
+    else if (an.includeInt) C.push({ l: 'info', t: 'Etkileşim modele dahil edildi (p = ' + fmtP(an.pInt) + ')', x: S.design.intMode === 'always' ? 'Ayar gereği etkileşimli model kullanıldı.' : 'p < 0.25 olduğundan terim havuzlanmadı; 0.05 düzeyinde anlamlı değil.' });
+    else C.push({ l: 'ok', t: 'Etkileşim anlamsız (p = ' + fmtP(an.pInt) + ')', x: S.design.intMode === 'never' ? 'Ayar gereği etkileşimsiz model kullanıldı.' : 'p ≥ 0.25 → etkileşim terimi tekrarlanabilirliğe havuzlandı (AIAG/Minitab uygulaması).' });
+  }
+
+  // 3. ndc
+  if (R.designValid && m.ndc < 5) {
+    const tolOk = isFinite(D.pTol) && D.pTol < 30;
+    C.push({ l: 'bad', t: 'ndc = ' + fmt(m.ndc, 0) + ' < 5 — yetersiz ayırt etme', x: tolOk ? 'Sistem tolerans için yeterli görünse de (%Tol = ' + fmtPct(D.pTol) + ') parçaları birbirinden ayırt edemiyor: numune parçalar proses varyasyonunu temsil etmiyor olabilir.' : 'GRR, parça varyasyonuna göre çok büyük; sistem ürün farklarını ayırt edemiyor.' });
+    addActs(ACT.NDC);
+  } else if (R.designValid) C.push({ l: 'ok', t: 'ndc = ' + fmt(m.ndc, 0) + ' ≥ 5', x: 'Ölçüm sistemi parçaları en az 5 farklı kategoride ayırt edebiliyor.' });
+
+  // 4. Aralık grafiği ve çözünürlük işaretleri
+  if (xr.lim) {
+    xr.zeroByOp.forEach((z, i) => {
+      if (z === 1 && R.r >= 2) {
+        C.push({ l: 'warn', t: S.design.operators[i] + ': tüm tekrarlarda aynı değer (aralık = 0)', x: 'Bu operatör hiçbir parçada farklı değer okumamış. Ya çözünürlük yetersiz ya da önceki değer hatırlanarak/kopyalanarak yazılmış olabilir.' });
+        addActs(['Ölçümleri kör yapın: parça numaralarını gizleyin, ölçüm sırasını rastgele belirleyin ve operatörün önceki sonuçlarını görmesini engelleyin (AIAG).']);
+      }
+    });
+    const zf = xr.zeroR / (R.k * R.n);
+    if (zf > 0.5 && R.r >= 2) C.push({ l: issue ? 'warn' : 'info', t: 'Aralıkların %' + fmt(100 * zf, 0) + '’i sıfır', x: 'Tekrar ölçümlerin çoğu birebir aynı: cihaz çözünürlüğü tekrarlanabilirliği görmek için kaba olabilir.' });
+    if (xr.distinctR <= 4 && R.r >= 2) C.push({ l: issue ? 'warn' : 'info', t: 'R grafiğinde yalnızca ' + xr.distinctR + ' farklı aralık değeri', x: 'AIAG: Kontrol sınırları içinde ≤ 4 farklı aralık değeri, çözünürlüğün varyasyona göre sınırda olduğunu gösterir.' + (issue ? ' Daha hassas cihaz değerlendirin.' : ' Sonuç kabul edilebilir; EV tahmini çözünürlükle sınırlıdır.') });
+    if (xr.outR.length) {
+      C.push({ l: 'warn', t: 'R grafiğinde ' + xr.outR.length + ' nokta ÜKS üzerinde', x: xr.outR.slice(0, 6).map(o => S.design.operators[o.i] + ' / Parça ' + S.design.parts[o.j] + ' (R = ' + fmt(o.R, d) + ')').join('; ') + '. Ölçüm süreci bu noktalarda kararsız.' });
+      addActs(['R grafiği dışındaki ölçümleri inceleyin (yanlış okuma/yazım, kirli parça, farklı ölçüm noktası). Özel neden bulunursa ölçümü aynı operatörle tekrarlayın; bulunamazsa sistem kararsızdır.']);
+    }
+    if (R.n >= 2 && R.k >= 1) {
+      if (xr.pctOutX < 50) { C.push({ l: issue ? 'warn' : 'info', t: 'Ortalama grafiği: noktaların %' + fmt(xr.pctOutX, 0) + '’i sınır dışında', x: 'AIAG: Noktaların yarısından fazlası kontrol sınırları dışında olmalıdır. Sistem parça farklılıklarını yeterince ayırt edemiyor veya parçalar birbirine çok yakın.' }); }
+      else C.push({ l: 'ok', t: 'Ortalama grafiği: noktaların %' + fmt(xr.pctOutX, 0) + '’i sınır dışında', x: 'Ölçüm sistemi parça farklılıklarını ayırt edebiliyor (AIAG: > %50 beklenir).' });
+    }
+  }
+  // 5. Parça kapsama
+  if (R.tol.valid && R.n >= 2) {
+    const cov = 100 * xr.Rp / R.tol.T;
+    if (cov < 25) C.push({ l: 'info', t: 'Numune parçalar toleransın yalnızca %' + fmt(cov, 0) + '’ini kapsıyor', x: 'Dar parça aralığı PV ve ndc’yi düşürür; %Tolerans bazlı değerlendirme daha anlamlıdır.' });
+  }
+
+  // Karar odaklı genel aksiyon
+  if (v === 'OK') addActs(['Ölçüm sistemini kontrol planına referanslayın; MSA yeniden değerlendirme periyodunu (ör. yıllık ve cihaz değişikliği/tamir/aşınma sonrası) planlayın.']);
+  if (v === 'COND') addActs(['ŞARTLI sonucu müşteri onayıyla kayıt altına alın; iyileştirme aksiyon planı (sorumlu/termin) açın ve ölçüm belirsizliğini kabul sınırlarına (guard band) yansıtmayı değerlendirin.']);
+  if (v === 'NOK') addActs(['Ölçüm sistemini bu karakteristik için kullanımdan kaldırın; iyileştirme sonrası çalışmayı tekrarlayın. Bu sistemle verilen kabul/ret kararları için şüpheli ürün risk değerlendirmesi yapın.']);
+  if (v === 'NA') addActs(['Çalışma tasarımını tamamlayın (k ≥ 2, n ≥ 5 — tercihen 10, r ≥ 2) ve çalışmayı tekrarlayın.']);
+
+  // Denetçi notları
+  N.push('IATF 16949 7.1.5.1.1: Kontrol planındaki her ölçüm sistemi tipi için istatistiksel çalışma yapılmalıdır; yöntem ve kabul kriterleri AIAG MSA el kitabına uygun olmalı, farklı kriterler müşteri onayı gerektirir.');
+  N.push('Karar kuralı (AIAG MSA 4): %GRR < %10 ve ndc ≥ 5 → UYGUN; %10–%30 → ŞARTLI (uygulamanın önemi, cihaz maliyeti ve müşteri onayına bağlı); %GRR > %30 veya ndc < 5 → UYGUN DEĞİL.');
+  if (/^(SC|CC)/.test(S.info.charClass) && v === 'COND') N.push(S.info.charClass + ' için ŞARTLI sonuç: müşterinin yazılı onayı gerekir; birçok OEM müşteri özel şartında (CSR) kritik karakteristikler için %GRR < %10 zorunludur.');
+  if (D.fallback) N.push('Tolerans girilmediği için karar %Çalışma Varyasyonu bazında verildi.');
+  if (R.m.tvFromProcess) N.push('TV geçmiş proses σ = ' + fmt(R.procSigma, d + 3) + ' ' + u + ' değerinden alındı; PV = √(TV² − GRR²).');
+  N.push('Ölçümler rastgele sırayla, operatörler önceki sonuçları görmeden (kör) yapılmalı ve kayıt altına alınmalıdır.');
+  return { C, A, N };
+}
+
+/* ---------- Durum çubuğu ---------- */
+function renderStatus(R) {
+  const mi = methodInfo(R);
+  let h = '<div class="si"><span class="k">Metot</span><span class="v">' + esc(R.method === 'FULL' ? 'ANOVA ' + (R.ready ? (R.an.includeInt ? '(etkileşimli)' : '(etkileşimsiz)') : '') : mi.name.split('—')[0]) + '</span></div>';
+  h += '<div class="si"><span class="k">Tasarım</span><span class="v">' + R.k + ' op × ' + R.n + ' parça × ' + R.r + ' tekrar</span></div>';
+  if (R.ready) {
+    const g = R.m.byKey.GRR;
+    h += '<div class="si"><span class="k">%GRR (TV)</span><span class="v">' + fmtPct(g.pctSV) + '</span></div>';
+    h += '<div class="si"><span class="k">%GRR (Tol)</span><span class="v">' + fmtPct(g.pctTol) + '</span></div>';
+    h += '<div class="si"><span class="k">ndc</span><span class="v">' + fmt(R.m.ndc, 0) + '</span></div>';
+    h += '<div class="si"><span class="k">Karar</span><span class="badge b-' + R.dec.verdict + '">' + VERDICT_TXT[R.dec.verdict] + '</span></div>';
+  } else {
+    h += '<div class="si"><span class="k">Durum</span><span class="badge b-NA">' + (R.errors.length ? R.errors.length + ' hatalı hücre — hesaplama durduruldu' : R.empty ? R.empty + ' boş hücre — veri bekleniyor' : 'Analiz yapılamaz') + '</span></div>';
+  }
+  h += '<div class="si"><span class="k">Hassasiyet</span><span class="v">' + S.info.precision + ' ' + esc(S.info.unit) + '</span></div>';
+  $('statusBar').innerHTML = h;
+}
+
+/* ---------- Sonuç tabloları (HTML) ---------- */
+function htmlVarTable(R) {
+  const m = R.m, d = dec();
+  let h = '<table class="t"><thead><tr><th>Kaynak</th><th class="n">Varyans Bileşeni</th><th class="n">%Katkı</th><th class="n">Std. Sapma (σ)</th><th class="n">Çalışma Var. (6σ)</th><th class="n">%Çalışma Var. (%TV)</th><th class="n">%Tolerans</th></tr></thead><tbody>';
+  m.rows.forEach(r => {
+    if ((r.key === 'OP' || r.key === 'INT') && R.k < 2) return;
+    if (r.key === 'INT' && R.method === 'FULL' && !R.an.includeInt) return;
+    if (r.key === 'INT' && R.method !== 'FULL') return;
+    const cls = r.key === 'GRR' ? 'hl' : (r.key === 'EV' || r.key === 'AV') ? 'sub' : (r.key === 'OP' || r.key === 'INT') ? 'sub2' : '';
+    const pc = r.key === 'GRR' ? clsPct(r.pctSV) : '', pt = r.key === 'GRR' ? clsPct(r.pctTol) : '';
+    h += '<tr class="' + cls + '"><td>' + esc(r.name.trim()) + '</td><td class="n">' + fmtSig(r.vc) + '</td><td class="n">' + fmtPct(r.contrib) + '</td><td class="n">' + fmt(r.sd, d + 4) +
+      '</td><td class="n">' + fmt(r.sv, d + 3) + '</td><td class="n ' + pc + '">' + fmtPct(r.pctSV) + '</td><td class="n ' + pt + '">' + fmtPct(r.pctTol) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  h += '<div class="cap">Çalışma varyasyonu = 6σ (AIAG MSA 4). %Tolerans = 100 × 6σ / (USL − LSL)' + (R.tol.valid ? ' = 100 × 6σ / ' + fmt(R.tol.T, Math.max(d, 3)) : '') + '. ndc = 1.41 × (PV / GRR), tam sayıya kesilir. %Katkı varyans oranıdır, toplamı %100’dür.</div>';
+  return h;
+}
+function htmlAnovaTables(R) {
+  const d = dec();
+  return R.an.tables.map(t => {
+    let h = '<div class="secttl">' + esc(t.title) + '</div><table class="t"><thead><tr><th>Kaynak</th><th class="n">SD (df)</th><th class="n">KT (SS)</th><th class="n">KO (MS)</th><th class="n">F</th><th class="n">p</th></tr></thead><tbody>';
+    t.rows.forEach(r => { h += '<tr><td>' + esc(r.src) + '</td><td class="n">' + r.df + '</td><td class="n">' + fmtSig(r.ss) + '</td><td class="n">' + fmtSig(r.ms) + '</td><td class="n">' + (isNaN(r.F) ? '' : r.F === Infinity ? '∞' : fmt(r.F, 3)) + '</td><td class="n">' + (isNaN(r.p) ? '' : fmtP(r.p)) + '</td></tr>'; });
+    return h + '</tbody></table>';
+  }).join('') + (R.method === 'FULL' ? '<div class="cap">Etkileşimli modelde Parça ve Operatör F değerleri KO(Parça×Operatör)’e, etkileşim F değeri KO(Hata)’ya bölünerek bulunur. Havuzlama eşiği α = ' + MSA.ALPHA_INT + '.</div>' : '');
+}
+function htmlXRTable(R) {
+  const xr = R.xr, mx = R.mx, d = dec();
+  let h = '<table class="t"><thead><tr><th>Kaynak</th><th class="n">σ</th><th class="n">6σ</th><th class="n">%TV</th><th class="n">%Tolerans</th></tr></thead><tbody>';
+  mx.rows.forEach(r => { h += '<tr class="' + (r.key === 'GRR' ? 'hl' : '') + '"><td>' + esc(r.name) + '</td><td class="n">' + fmt(r.sd, d + 4) + '</td><td class="n">' + fmt(r.sv, d + 3) + '</td><td class="n">' + fmtPct(r.pctSV) + '</td><td class="n">' + fmtPct(r.pctTol) + '</td></tr>'; });
+  h += '<tr><td>ndc</td><td class="n" colspan="4">' + fmt(mx.ndc, 0) + '</td></tr></tbody></table>';
+  h += '<div class="cap">R̿ = ' + fmt(xr.Rbb, d + 4) + ' · K1 = ' + fmt(xr.K1, 4) + ' (r=' + R.r + ')' + (R.k >= 2 ? ' · X̄<sub>diff</sub> = ' + fmt(xr.Xdiff, d + 4) + ' · K2 = ' + fmt(xr.K2, 4) + ' (k=' + R.k + ')' : '') + (R.n >= 2 ? ' · R<sub>p</sub> = ' + fmt(xr.Rp, d + 4) + ' · K3 = ' + fmt(xr.K3, 4) + ' (n=' + R.n + ')' : '') + '. Xbar-R etkileşimi ayrıştıramaz; karar ANOVA’ya dayalıdır.</div>';
+  return h;
+}
+function htmlCompare(R) {
+  const a = R.m.byKey, b = R.mx.byKey;
+  const rows = [['Tekrarlanabilirlik (EV)', 'EV'], ['Yeniden Üretilebilirlik (AV)', 'AV'], ['Gage R&R (GRR)', 'GRR'], ['Parça Varyasyonu (PV)', 'PV']];
+  let h = '<table class="t"><thead><tr><th>Bileşen</th><th class="n">ANOVA %TV</th><th class="n">Xbar-R %TV</th><th class="n">ANOVA %Tol</th><th class="n">Xbar-R %Tol</th></tr></thead><tbody>';
+  rows.forEach(([nm, k]) => { h += '<tr' + (k === 'GRR' ? ' class="hl"' : '') + '><td>' + nm + '</td><td class="n">' + fmtPct(a[k].pctSV) + '</td><td class="n">' + fmtPct(b[k].pctSV) + '</td><td class="n">' + fmtPct(a[k].pctTol) + '</td><td class="n">' + fmtPct(b[k].pctTol) + '</td></tr>'; });
+  h += '<tr><td>ndc</td><td class="n">' + fmt(R.m.ndc, 0) + '</td><td class="n">' + fmt(R.mx.ndc, 0) + '</td><td></td><td></td></tr></tbody></table>';
+  return h;
+}
+function verdictBlock(R) {
+  const D = R.dec, g = R.m.byKey.GRR;
+  let sub;
+  if (D.verdict === 'NA') sub = 'Çalışma tasarımı GRR kararı için yetersiz — sonuçlar yalnızca gösterge niteliğindedir.';
+  else sub = '%GRR = <b>' + fmtPct(D.pct) + '%</b> (' + esc(D.basisLabel) + ') · ndc = <b>' + fmt(R.m.ndc, 0) + '</b>';
+  const crit = { OK: '%GRR < %10 ve ndc ≥ 5', COND: '%10 ≤ %GRR ≤ %30 — müşteri onayı ve karakteristik önemine göre değerlendirilmeli', NOK: (D.pct > 30 ? '%GRR > %30' : '') + (D.pct > 30 && !D.ndcOk ? ' ve ' : '') + (!D.ndcOk ? 'ndc < 5' : ''), NA: 'k ≥ 2, n ≥ 2 (tercihen 10), r ≥ 2 gerekir' }[D.verdict];
+  return '<div class="verdict v-' + D.verdict + '"><div class="vl">MSA KARARI — GAGE R&amp;R</div><div class="vt">' + VERDICT_TXT[D.verdict] + '</div><div class="vs">' + sub + '</div><div class="vc">Kriter: ' + crit + '</div></div>' +
+    '<div class="kpis">' + kpi('%GRR (TV)', fmtPct(g.pctSV), clsPct(g.pctSV), '%Çalışma varyasyonu') + kpi('%GRR (Tol)', fmtPct(g.pctTol), clsPct(g.pctTol), R.tol.valid ? 'T = ' + fmt(R.tol.T, Math.max(dec(), 3)) : 'tolerans yok') +
+    kpi('ndc', fmt(R.m.ndc, 0), R.m.ndc >= 5 ? 'c-OK' : 'c-NOK', 'ayırt edilebilir kategori') + kpi('%EV (TV)', fmtPct(R.m.byKey.EV.pctSV), '', 'tekrarlanabilirlik') +
+    kpi('%AV (TV)', fmtPct(R.m.byKey.AV.pctSV), '', 'yeniden üretilebilirlik') + kpi('Etkileşim p', R.method === 'FULL' ? fmtP(R.an.pInt) : '—', '', R.method === 'FULL' ? (R.an.includeInt ? 'modele dahil' : 'havuzlandı') : 'uygulanamaz') + '</div>';
+}
+const kpi = (k, v, c, s) => '<div class="kpi"><div class="k">' + k + '</div><div class="v ' + c + '">' + v + '</div><div class="s">' + s + '</div></div>';
+function htmlRC(rc) {
+  return '<ul class="rc">' + rc.C.map(c => '<li class="' + c.l + '"><b>' + esc(c.t) + '</b><div class="tx">' + esc(c.x) + '</div></li>').join('') + '</ul>';
+}
+
+function renderResults(R) {
+  const host = $('resultsHost');
+  if (!R.ready) {
+    host.innerHTML = '<div class="panel"><div class="pb"><div class="empty-state">' + (R.method === 'NONE' ? 'Bu tasarımla (k=' + R.k + ', n=' + R.n + ', r=' + R.r + ') analiz yapılamaz. Çalışma tasarımını değiştirin.' :
+      R.errors.length ? '<b>Hesaplama durduruldu:</b> ' + R.errors.length + ' hücre cihaz hassasiyetine (' + S.info.precision + ') uymuyor. “Çalışma Bilgileri & Veri Girişi” sekmesinde kırmızı çerçeveli hücreleri düzeltin.' :
+      R.empty + ' boş ölçüm hücresi var. Tüm ölçümler girildiğinde sonuçlar otomatik hesaplanır.') + '</div></div></div>';
+    return;
+  }
+  let h = '<div class="res-top">' + verdictBlock(R) + '</div>';
+  h += '<div class="cols-res"><div>';
+  h += '<div class="panel"><div class="ph"><h3>Varyans Bileşenleri ve %GRR — ANOVA</h3></div><div class="pb tscroll">' + htmlVarTable(R) + '</div></div>';
+  h += '<div class="panel"><div class="ph"><h3>ANOVA Tabloları</h3></div><div class="pb tscroll">' + htmlAnovaTables(R) + '</div></div>';
+  h += '<div class="panel"><div class="ph"><h3>Ortalama &amp; Aralık (Xbar-R) Metodu — Karşılaştırma</h3></div><div class="pb tscroll">' + htmlXRTable(R) + '<div class="secttl">ANOVA ↔ Xbar-R</div>' + htmlCompare(R) + '</div></div>';
+  h += '</div><div>';
+  h += '<div class="panel"><div class="ph"><h3>Kök Neden Değerlendirmesi</h3></div><div class="pb">' + htmlRC(R.rc) + '</div></div>';
+  h += '<div class="panel"><div class="ph"><h3>Aksiyon Önerileri — ' + esc(S.info.deviceType) + '</h3></div><div class="pb"><ol class="act">' + R.rc.A.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol></div></div>';
+  h += '<div class="panel"><div class="ph"><h3>Denetçi Notları (IATF 16949 / AIAG)</h3></div><div class="pb"><ul class="notes">' + R.rc.N.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul></div></div>';
+  h += '</div></div>';
+  host.innerHTML = h;
+}
+
+/* =================== SVG GRAFİKLER =================== */
+function niceTicks(min, max, count) {
+  if (!(max > min)) { const c = isFinite(min) ? min : 0; min = c - 0.001; max = c + 0.001; }
+  const raw = (max - min) / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), e = raw / mag;
+  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  const ticks = []; for (let v = Math.ceil(min / step - 1e-9) * step; v <= max + step * 1e-9; v += step) ticks.push(+v.toFixed(12));
+  return { ticks, step, dp: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
+}
+function svgHead(W, H, title, sub) {
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Tahoma, Arial, sans-serif" role="img" aria-label="' + esc(title) + '">' +
+    '<rect width="' + W + '" height="' + H + '" fill="#FFFFFF"/><text x="10" y="18" font-size="13" font-weight="600" fill="#0F172A">' + esc(title) + '</text>' +
+    (sub ? '<text x="' + (W - 10) + '" y="18" font-size="11" fill="#475467" text-anchor="end">' + esc(sub) + '</text>' : '');
+}
+function yGrid(tk, y, L, Rx, unitLbl) {
+  let s = '';
+  tk.ticks.forEach(t => { const yy = y(t); s += '<line x1="' + L + '" x2="' + Rx + '" y1="' + yy + '" y2="' + yy + '" stroke="#EEF1F5"/><text x="' + (L - 6) + '" y="' + (yy + 3.5) + '" font-size="10.5" fill="#475467" text-anchor="end">' + t.toFixed(tk.dp) + '</text>'; });
+  return s;
+}
+function limLine(x1, x2, yy, color, dash, label, ly) {
+  return '<line x1="' + x1 + '" x2="' + x2 + '" y1="' + yy + '" y2="' + yy + '" stroke="' + color + '" stroke-width="1.3"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>' +
+    '<text x="' + (x2 + 5) + '" y="' + ((ly == null ? yy : ly) + 3.5) + '" font-size="10.5" fill="#1E293B">' + esc(label) + '</text>';
+}
+/** Sağ kenar etiketlerinin üst üste binmesini önler: [{y}] → etiket y konumları */
+function spreadLabels(ys, gap) {
+  const idx = ys.map((y, i) => i).sort((a, b) => ys[a] - ys[b]), out = ys.slice();
+  for (let q = 1; q < idx.length; q++) if (out[idx[q]] - out[idx[q - 1]] < gap) out[idx[q]] = out[idx[q - 1]] + gap;
+  return out;
+}
+/** Operatör bloklu kontrol grafiği (Xbar veya R) */
+function chartControl(o) {
+  const W = 940, H = 300, L = 62, Rm = 108, T = 44, B = 40;
+  const k = o.values.length, n = o.values[0].length, P = k * n, pw = W - L - Rm, ph = H - T - B;
+  const all = [].concat.apply([], o.values).concat([o.CL, o.UCL, o.LCL].filter(isFinite));
+  let mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
+  const pad = (mx - mn) * 0.08 || Math.max(Math.abs(mx) * 0.001, 0.001); mn -= pad; mx += pad;
+  if (o.zeroBase) mn = Math.min(0, mn);
+  const tk = niceTicks(mn, mx, 5); mn = Math.min(mn, tk.ticks[0]); mx = Math.max(mx, tk.ticks[tk.ticks.length - 1]);
+  const y = v => T + ph - (v - mn) / (mx - mn) * ph, x = i => L + (i + 0.5) * pw / P;
+  let s = svgHead(W, H, o.title, o.sub) + yGrid(tk, y, L, L + pw);
+  s += '<rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#98A2B3"/>';
+  for (let i = 0; i < k; i++) {
+    const x0 = L + i * n * pw / P;
+    if (i > 0) s += '<line x1="' + x0 + '" x2="' + x0 + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#98A2B3" stroke-dasharray="3 3"/>';
+    s += '<rect x="' + (x0 + 6) + '" y="' + (T - 15) + '" width="9" height="9" fill="' + OP_COLORS[i] + '"/><text x="' + (x0 + 19) + '" y="' + (T - 7) + '" font-size="11" fill="#1E293B">' + esc(S.design.operators[i]) + '</text>';
+  }
+  const lines = [[o.CL, '#344054', false, o.clLbl + ' = ' + fmt(o.CL, o.dp)]];
+  if (isFinite(o.UCL)) lines.push([o.UCL, '#B42318', true, 'ÜKS = ' + fmt(o.UCL, o.dp)]);
+  if (isFinite(o.LCL) && (o.LCL > 0 || !o.zeroBase)) lines.push([o.LCL, '#B42318', true, 'AKS = ' + fmt(o.LCL, o.dp)]);
+  const lys = spreadLabels(lines.map(l => y(l[0])), 12);
+  lines.forEach((l, q) => { s += limLine(L, L + pw, y(l[0]), l[1], l[2], l[3], lys[q]); });
+  for (let i = 0; i < k; i++) {
+    const pts = o.values[i].map((v, j) => [x(i * n + j), y(v)]);
+    s += '<polyline fill="none" stroke="' + OP_COLORS[i] + '" stroke-width="1.8" points="' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '"/>';
+    o.values[i].forEach((v, j) => {
+      const [px, py] = pts[j], flag = o.flag && o.flag(v);
+      s += '<g><title>' + esc(S.design.operators[i]) + ' · Parça ' + esc(S.design.parts[j]) + ': ' + fmt(v, o.dp) + (flag ? ' (ÜKS üzerinde)' : '') + '</title>' +
+        (flag ? '<circle cx="' + px + '" cy="' + py + '" r="7" fill="none" stroke="#B42318" stroke-width="1.6"/>' : '') +
+        '<circle cx="' + px + '" cy="' + py + '" r="4" fill="' + OP_COLORS[i] + '" stroke="#fff" stroke-width="1.5"/><circle cx="' + px + '" cy="' + py + '" r="10" fill="transparent"/></g>';
+      if (P <= 60) s += '<text x="' + px + '" y="' + (T + ph + 13) + '" font-size="10" fill="#667085" text-anchor="middle">' + esc(S.design.parts[j]) + '</text>';
+    });
+  }
+  s += '<text x="' + (L + pw / 2) + '" y="' + (H - 8) + '" font-size="10.5" fill="#475467" text-anchor="middle">Parça (operatöre göre gruplanmış)</text>';
+  return s + '</svg>';
+}
+function chartInteraction(R) {
+  const W = 940, H = 300, L = 62, Rm = 30, T = 44, B = 40, k = R.k, n = R.n, cm = R.an.cm, dp = dec() + 3;
+  const pw = W - L - Rm, ph = H - T - B, all = [].concat.apply([], cm);
+  let mn = Math.min.apply(null, all), mx = Math.max.apply(null, all); const pad = (mx - mn) * 0.08 || 0.001; mn -= pad; mx += pad;
+  const tk = niceTicks(mn, mx, 5); mn = Math.min(mn, tk.ticks[0]); mx = Math.max(mx, tk.ticks[tk.ticks.length - 1]);
+  const y = v => T + ph - (v - mn) / (mx - mn) * ph, x = j => L + (n === 1 ? pw / 2 : 24 + j * (pw - 48) / (n - 1));
+  let s = svgHead(W, H, 'Parça × Operatör Etkileşim Grafiği', 'Hücre ortalamaları') + yGrid(tk, y, L, L + pw);
+  s += '<rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#98A2B3"/>';
+  let lx = L + 4;
+  for (let i = 0; i < k; i++) { s += '<rect x="' + lx + '" y="' + (T - 15) + '" width="9" height="9" fill="' + OP_COLORS[i] + '"/><text x="' + (lx + 13) + '" y="' + (T - 7) + '" font-size="11" fill="#1E293B">' + esc(S.design.operators[i]) + '</text>'; lx += 26 + S.design.operators[i].length * 6.4; }
+  for (let j = 0; j < n; j++) s += '<text x="' + x(j) + '" y="' + (T + ph + 14) + '" font-size="10.5" fill="#667085" text-anchor="middle">' + esc(S.design.parts[j]) + '</text>';
+  for (let i = 0; i < k; i++) {
+    s += '<polyline fill="none" stroke="' + OP_COLORS[i] + '" stroke-width="2" points="' + cm[i].map((v, j) => x(j).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '"/>';
+    cm[i].forEach((v, j) => { s += '<g><title>' + esc(S.design.operators[i]) + ' · Parça ' + esc(S.design.parts[j]) + ': ' + fmt(v, dp) + '</title><circle cx="' + x(j) + '" cy="' + y(v) + '" r="4.2" fill="' + OP_COLORS[i] + '" stroke="#fff" stroke-width="1.5"/><circle cx="' + x(j) + '" cy="' + y(v) + '" r="10" fill="transparent"/></g>'; });
+  }
+  s += '<text x="' + (L + pw / 2) + '" y="' + (H - 8) + '" font-size="10.5" fill="#475467" text-anchor="middle">Parça — paralel çizgiler: etkileşim yok · kesişen çizgiler: etkileşim</text>';
+  return s + '</svg>';
+}
+function chartComponents(R) {
+  const W = 940, H = 300, L = 52, Rm = 20, T = 44, B = 40, pw = W - L - Rm, ph = H - T - B, b = R.m.byKey;
+  const groups = [['Gage R&R', b.GRR], ['Tekrarlanabilirlik', b.EV], ['Yeniden Üretilebilirlik', b.AV], ['Parçadan Parçaya', b.PV]];
+  const series = [['%Katkı', 'contrib', '#9EC5F4'], ['%Çalışma Var.', 'pctSV', '#3987E5'], ['%Tolerans', 'pctTol', '#184F95']];
+  let mx = 100; groups.forEach(g => series.forEach(se => { const v = g[1][se[1]]; if (isFinite(v)) mx = Math.max(mx, v); }));
+  const tk = niceTicks(0, mx, 5); while (tk.ticks[tk.ticks.length - 1] < mx - 1e-9) tk.ticks.push(+(tk.ticks[tk.ticks.length - 1] + tk.step).toFixed(9));
+  mx = tk.ticks[tk.ticks.length - 1];
+  const y = v => T + ph - v / mx * ph;
+  let s = svgHead(W, H, 'Varyasyon Bileşenleri', 'ANOVA') + yGrid(tk, y, L, L + pw);
+  [10, 30].forEach(rl => { s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + y(rl) + '" y2="' + y(rl) + '" stroke="#B42318" stroke-dasharray="4 4" stroke-width="1"/><text x="' + (L + pw - 4) + '" y="' + (y(rl) - 3) + '" font-size="10" fill="#B42318" text-anchor="end">%' + rl + '</text>'; });
+  let lx = L + 4;
+  series.forEach(se => { s += '<rect x="' + lx + '" y="' + (T - 15) + '" width="10" height="10" fill="' + se[2] + '"/><text x="' + (lx + 14) + '" y="' + (T - 6) + '" font-size="11" fill="#1E293B">' + se[0] + '</text>'; lx += 30 + se[0].length * 6.2; });
+  const gw = pw / groups.length, bw = Math.min(34, (gw - 30) / 3);
+  groups.forEach((g, gi) => {
+    const cx = L + gi * gw + gw / 2;
+    series.forEach((se, si) => {
+      const v = g[1][se[1]]; if (!isFinite(v)) return;
+      const bx = cx - (bw * 3 + 4) / 2 + si * (bw + 2), by = y(v), bh = T + ph - by;
+      s += '<g><title>' + g[0] + ' · ' + se[0] + ': ' + fmtPct(v) + '</title><rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + Math.max(bh, 0.5) + '" fill="' + se[2] + '"/></g>';
+      s += '<text x="' + (bx + bw / 2) + '" y="' + (by - 3) + '" font-size="9.5" fill="#1E293B" text-anchor="middle">' + fmt(v, v < 10 ? 1 : 0) + '</text>';
+    });
+    s += '<text x="' + cx + '" y="' + (T + ph + 15) + '" font-size="11" fill="#1E293B" text-anchor="middle">' + g[0] + '</text>';
+  });
+  s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="#98A2B3"/>';
+  return s + '</svg>';
+}
+function grrCharts(R) {
+  const xr = R.xr, d = dec();
+  const out = {};
+  if (xr.lim) {
+    out.xbar = chartControl({ title: 'Ortalama (X̄) Kontrol Grafiği — Operatöre Göre', sub: 'Noktaların %' + fmt(xr.pctOutX, 0) + '’i sınır dışında (AIAG: > %50 beklenir)', values: xr.XB, CL: xr.lim.CLX, UCL: xr.lim.UCLX, LCL: xr.lim.LCLX, clLbl: 'X̿', dp: d + 3 });
+    out.r = chartControl({ title: 'Aralık (R) Kontrol Grafiği — Operatöre Göre', sub: xr.outR.length ? xr.outR.length + ' nokta ÜKS üzerinde' : 'Tüm aralıklar kontrol altında', values: xr.R, CL: xr.lim.CLR, UCL: xr.lim.UCLR, LCL: xr.lim.LCLR, clLbl: 'R̄', dp: d + 3, zeroBase: true, flag: v => v > xr.lim.UCLR + 1e-12 });
+  }
+  if (R.n >= 2) out.inter = chartInteraction(R);
+  out.comp = chartComponents(R);
+  return out;
+}
+function renderCharts(R) {
+  const host = $('chartsHost');
+  if (!R.ready) { host.innerHTML = '<div class="panel"><div class="pb"><div class="empty-state">Grafikler, tüm ölçümler geçerli olduğunda çizilir.</div></div></div>'; return; }
+  const c = grrCharts(R), p = (t, svg) => svg ? '<div class="panel"><div class="ph"><h3>' + t + '</h3></div><div class="pb">' + svg + '</div></div>' : '';
+  host.innerHTML = '<div class="chartgrid">' + p('X̄ Grafiği', c.xbar) + p('R Grafiği', c.r) + p('Etkileşim Grafiği', c.inter) + p('Varyasyon Bileşenleri', c.comp) + '</div>' +
+    '<div class="cap" style="margin-top:0">X̄ grafiğinde kontrol sınırları ölçüm sistemi tekrarlanabilirliğinden hesaplanır; noktaların çoğunun sınır dışında olması ölçüm sisteminin parçaları ayırt edebildiğini gösterir. R grafiğinde ÜKS üzerindeki noktalar (kırmızı halka) ölçüm sürecinin kararsızlığına işaret eder. Noktaların üzerine gelerek değerleri görebilirsiniz.</div>';
+}
+
+/* =====================================================================
+   BIAS & LINEARITY SEKMELERİ
+   ===================================================================== */
+let BIAS = null, LIN = null;
+
+function renderBiasGrid() {
+  const m = S.bias.m, cols = 3;
+  let h = '<table class="bgrid bgrid"><tbody>';
+  for (let q0 = 0; q0 < m; q0 += cols) {
+    h += '<tr>';
+    for (let q = q0; q < q0 + cols; q++) {
+      if (q < m) h += '<td class="ix">' + (q + 1) + '</td><td><input class="cell" data-g="bias" data-q="' + q + '" value="' + esc(S.bias.values[q]) + '" inputmode="decimal" autocomplete="off"></td>';
+      else h += '<td class="ix"></td><td></td>';
+    }
+    h += '</tr>';
+  }
+  $('biasGrid').innerHTML = h + '</tbody></table><div class="cap">Değerler ' + S.info.precision + ' ' + esc(S.info.unit) + ' hassasiyetine göre doğrulanır. Excel’den tek sütun/satır halinde yapıştırabilirsiniz.</div>';
+  document.querySelectorAll('#biasGrid input.cell').forEach(el => markCell(el, false));
+}
+function computeBias() {
+  const prec = S.info.precision, vals = [], errs = []; let empty = 0;
+  S.bias.values.forEach((s, q) => { const v = MSA.validateValue(s, prec); if (v.empty) empty++; else if (v.error) errs.push({ q, raw: s, msg: v.error }); else vals.push(v.value); });
+  const ref = num(S.bias.ref), tol = tolInfo();
+  const ps = S.design.tvSource === 'process' ? num(S.design.procSigma) : 0;
+  const ready = !errs.length && !empty && vals.length >= 2 && isFinite(ref);
+  return { vals, errs, empty, ref, tol, ready, res: ready ? MSA.bias(vals, ref, tol.T, ps > 0 ? ps : 0) : null };
+}
+function chartBiasRun(B) {
+  const W = 620, H = 250, L = 62, Rm = 96, T = 34, Bt = 34, pw = W - L - Rm, ph = H - T - Bt, v = B.vals, d = dec(), r = B.res;
+  let mn = Math.min(Math.min.apply(null, v), B.ref), mx = Math.max(Math.max.apply(null, v), B.ref);
+  const step = parseFloat(S.info.precision); mn -= step; mx += step;
+  const tk = niceTicks(mn, mx, 5); mn = Math.min(mn, tk.ticks[0]); mx = Math.max(mx, tk.ticks[tk.ticks.length - 1]);
+  const y = q => T + ph - (q - mn) / (mx - mn) * ph, x = i => L + (v.length === 1 ? pw / 2 : 12 + i * (pw - 24) / (v.length - 1));
+  let s = svgHead(W, H, 'Ölçüm Sırası Grafiği', 'n = ' + v.length) + yGrid(tk, y, L, L + pw);
+  s += '<rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#98A2B3"/>';
+  const lys = spreadLabels([y(B.ref), y(r.mean)], 12);
+  s += limLine(L, L + pw, y(B.ref), '#0F172A', false, 'Ref = ' + fmt(B.ref, d + 1), lys[0]);
+  s += limLine(L, L + pw, y(r.mean), '#2A78D6', true, 'X̄ = ' + fmt(r.mean, d + 3), lys[1]);
+  s += '<polyline fill="none" stroke="#2A78D6" stroke-width="1.5" points="' + v.map((q, i) => x(i).toFixed(1) + ',' + y(q).toFixed(1)).join(' ') + '"/>';
+  v.forEach((q, i) => { s += '<g><title>#' + (i + 1) + ': ' + fmt(q, d) + '</title><circle cx="' + x(i) + '" cy="' + y(q) + '" r="3.8" fill="#2A78D6" stroke="#fff" stroke-width="1.4"/><circle cx="' + x(i) + '" cy="' + y(q) + '" r="9" fill="transparent"/></g>'; if (v.length <= 30) s += '<text x="' + x(i) + '" y="' + (T + ph + 13) + '" font-size="9.5" fill="#667085" text-anchor="middle">' + (i + 1) + '</text>'; });
+  return s + '</svg>';
+}
+function chartBiasHist(B) {
+  const W = 620, H = 250, L = 44, Rm = 20, T = 34, Bt = 40, pw = W - L - Rm, ph = H - T - Bt, d = dec();
+  const stepU = Math.round(parseFloat(S.info.precision) * Math.pow(10, d));
+  const units = B.vals.map(v => Math.round(v * Math.pow(10, d)));
+  const refU = B.ref * Math.pow(10, d);
+  let lo = Math.min(Math.min.apply(null, units), Math.floor(refU / stepU) * stepU), hi = Math.max(Math.max.apply(null, units), Math.ceil(refU / stepU) * stepU);
+  lo -= stepU; hi += stepU;
+  if ((hi - lo) / stepU > 60) return '';
+  const bins = []; for (let u = lo; u <= hi; u += stepU) bins.push({ u, c: units.filter(x => x === u).length });
+  if (bins.length > 40) return '';
+  const maxC = Math.max.apply(null, bins.map(b => b.c)), tk = niceTicks(0, Math.max(maxC, 1), Math.min(5, Math.max(maxC, 1)));
+  const ymax = tk.ticks[tk.ticks.length - 1], y = c => T + ph - c / ymax * ph, bw = pw / bins.length;
+  let s = svgHead(W, H, 'Histogram', 'Bin = cihaz hassasiyeti') + yGrid({ ticks: tk.ticks.filter(t => Number.isInteger(t)), dp: 0 }, y, L, L + pw);
+  bins.forEach((b, i) => {
+    const bx = L + i * bw + 1;
+    if (b.c) s += '<g><title>' + fmt(b.u / Math.pow(10, d), d) + ': ' + b.c + ' adet</title><rect x="' + bx + '" y="' + y(b.c) + '" width="' + (bw - 2) + '" height="' + (T + ph - y(b.c)) + '" fill="#3987E5"/></g>';
+    if (bins.length <= 16 || i % 2 === 0) s += '<text x="' + (bx + bw / 2 - 1) + '" y="' + (T + ph + 13) + '" font-size="9.5" fill="#667085" text-anchor="middle">' + fmt(b.u / Math.pow(10, d), d) + '</text>';
+  });
+  const rx = L + ((refU - lo) / stepU + 0.5) * bw;
+  s += '<line x1="' + rx + '" x2="' + rx + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#0F172A" stroke-width="1.6"/><text x="' + (rx + 4) + '" y="' + (T + 10) + '" font-size="10.5" fill="#0F172A">Ref</text>';
+  s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="#98A2B3"/>';
+  return s + '</svg>';
+}
+function biasVerdictHTML(B) {
+  const r = B.res;
+  const cls = r.ok ? 'OK' : 'NOK';
+  return '<div class="verdict v-' + cls + '"><div class="vl">BIAS DEĞERLENDİRMESİ (AIAG — bağımsız numune)</div><div class="vt">' + (r.ok ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ') + '</div><div class="vs">Bias = <b>' + fmt(r.bias, dec() + 4) + ' ' + esc(S.info.unit) + '</b> · %95 GA [' + fmt(r.lo, dec() + 4) + ' ; ' + fmt(r.hi, dec() + 4) + ']</div><div class="vc">' +
+    (r.ok ? 'Sıfır güven aralığı içinde → bias istatistiksel olarak sıfırdan farksız.' : 'Sıfır güven aralığının dışında → bias istatistiksel olarak anlamlı.') + '</div></div>';
+}
+function biasTableHTML(B) {
+  const r = B.res, d = dec(), u = esc(S.info.unit);
+  const rows = [['Ölçüm sayısı (m)', r.m], ['Referans değer', fmt(B.ref, d + 3) + ' ' + u], ['Ortalama (X̄)', fmt(r.mean, d + 4) + ' ' + u], ['Bias = X̄ − Ref', fmt(r.bias, d + 4) + ' ' + u],
+    ['Tekrarlanabilirlik σ<sub>r</sub> (s)', fmt(r.s, d + 4) + ' ' + u], ['σ<sub>b</sub> = s / √m', fmt(r.se, d + 5)], ['t istatistiği', r.t === Infinity ? '∞' : fmt(r.t, 3)],
+    ['Serbestlik derecesi', r.df], ['t kritik (α = 0.05, çift yönlü)', fmt(r.tc, 3)], ['p değeri', fmtP(r.p)], ['%95 GA alt / üst', fmt(r.lo, d + 4) + ' / ' + fmt(r.hi, d + 4)],
+    ['%Bias (tolerans)', fmtPct(r.pctBiasTol)], ['%Bias (proses 6σ)', fmtPct(r.pctBiasPV)], ['%Tekrarlanabilirlik (6s / T)', fmtPct(r.pctEVTol)],
+    ['Cg (0.2·T / 6s) — bilgi', fmt(r.Cg, 2)], ['Cgk ((0.1·T − |Bias|) / 3s) — bilgi', fmt(r.Cgk, 2)]];
+  return '<table class="t"><tbody>' + rows.map(x => '<tr><td>' + x[0] + '</td><td class="n">' + x[1] + '</td></tr>').join('') + '</tbody></table><div class="cap">Cg/Cgk (VDA 5 / Tip-1, ≥ 1.33) AIAG kriteri değildir; yalnızca bilgi amaçlıdır.</div>';
+}
+function biasNotes(B) {
+  const r = B.res, out = [];
+  if (r.m < 10) out.push(['warn', 'AIAG bias çalışması için en az 10, tercihen 15 ve üzeri ölçüm önerir (m = ' + r.m + ').']);
+  if (!(r.s > 0)) out.push(['warn', 'Tüm ölçümler aynı: tekrarlanabilirlik çözünürlük nedeniyle görülemiyor; güven aralığı hesaplanamadı.']);
+  if (!r.ok) {
+    out.push(['bad', 'Olası nedenler: cihaz sıfır ayarı/kalibrasyon hatası, çene/örs aşınması, yanlış referans değeri, ölçüm kuvveti, sıcaklık farkı, referans parçada farklı noktanın ölçülmesi.']);
+    out.push(['info', 'Aksiyon: Cihazı ölçü bloğu ile sıfırlayıp kalibrasyonu doğrulayın; ' + (S.info.deviceType === 'Mikrometre' ? 'örs/mil yüzeylerini optik paralel ile kontrol edin, cırcır kullanımını doğrulayın' : S.info.deviceType === 'Kumpas' ? 'çene aşınması ve paralelliğini kontrol edin, çene dibine yakın ölçüm yapın' : 'temas uçlarını kontrol edin') + '. Düzeltme faktörü uygulanacaksa müşteri onayı ve prosedür gereklidir (AIAG).']);
+  }
+  if (isFinite(r.pctBiasTol) && r.pctBiasTol > 10) out.push(['warn', '|Bias| toleransın %' + fmt(r.pctBiasTol, 1) + '’i — ürün kabul/ret kararlarını etkileyebilir.']);
+  if (B.tol.valid && !isFinite(r.pctBiasTol)) out.push(['info', 'Tolerans girilmediği için %Bias hesaplanamadı.']);
+  return out;
+}
+function renderBiasResults() {
+  const B = BIAS = computeBias(), host = $('biasResults');
+  if (!B.ready) {
+    let msg = !isFinite(B.ref) ? 'Referans değeri girin.' : B.errs.length ? B.errs.length + ' hatalı değer: ' + B.errs.slice(0, 5).map(e => '#' + (e.q + 1) + ' "' + esc(e.raw) + '" — ' + esc(e.msg)).join('<br>') : B.empty ? B.empty + ' boş ölçüm hücresi var.' : 'En az 2 ölçüm gerekir.';
+    host.innerHTML = '<div class="panel"><div class="pb"><div class="empty-state">' + msg + '</div></div></div>'; return;
+  }
+  const notes = biasNotes(B);
+  host.innerHTML = '<div class="res-top" style="grid-template-columns:minmax(0,1fr)">' + biasVerdictHTML(B) + '</div>' +
+    '<div class="cols2"><div class="panel"><div class="ph"><h3>Bias İstatistikleri</h3></div><div class="pb">' + biasTableHTML(B) + '</div></div>' +
+    '<div><div class="panel"><div class="pb">' + chartBiasRun(B) + '</div></div><div class="panel"><div class="pb">' + chartBiasHist(B) + '</div></div>' +
+    (notes.length ? '<div class="panel"><div class="ph"><h3>Değerlendirme</h3></div><div class="pb"><ul class="rc">' + notes.map(n => '<li class="' + n[0] + '"><div class="tx">' + esc(n[1]) + '</div></li>').join('') + '</ul></div></div>' : '') + '</div></div>';
+}
+
+/* ---------- Linearity ---------- */
+function renderLinGrid() {
+  const { g, m } = S.lin;
+  let h = '<table class="bgrid"><thead><tr><th>Tekrar</th>';
+  for (let p = 0; p < g; p++) h += '<th>Parça ' + (p + 1) + '<br><input type="text" data-linref="' + p + '" value="' + esc(S.lin.refs[p]) + '" placeholder="Ref." inputmode="decimal" title="Referans değer"></th>';
+  h += '</tr></thead><tbody>';
+  for (let q = 0; q < m; q++) {
+    h += '<tr><td class="ix">' + (q + 1) + '</td>';
+    for (let p = 0; p < g; p++) h += '<td><input class="cell" data-g="lin" data-p="' + p + '" data-q="' + q + '" value="' + esc(S.lin.values[p][q]) + '" inputmode="decimal" autocomplete="off"></td>';
+    h += '</tr>';
+  }
+  $('linGrid').innerHTML = h + '</tbody></table>';
+  document.querySelectorAll('#linGrid input.cell').forEach(el => markCell(el, false));
+}
+function computeLin() {
+  const prec = S.info.precision, { g, m } = S.lin, errs = []; let empty = 0; const D = [];
+  for (let p = 0; p < g; p++) { D.push([]); for (let q = 0; q < m; q++) { const s = S.lin.values[p][q], v = MSA.validateValue(s, prec);
+    if (v.empty) empty++; else if (v.error) errs.push({ p, q, raw: s, msg: v.error }); else D[p].push(v.value); } }
+  const refs = S.lin.refs.map(num), refMissing = refs.some(r => !isFinite(r));
+  const tol = tolInfo(), ps = S.design.tvSource === 'process' ? num(S.design.procSigma) : 0;
+  const ready = !errs.length && !empty && !refMissing && g >= 2 && m >= 2 && g * m > 2;
+  let res = ready ? MSA.linearity(refs, D, tol.T, ps > 0 ? ps : 0) : null;
+  return { errs, empty, refs, refMissing, D, tol, ready: ready && res && !res.error, res, error: res && res.error };
+}
+function chartLin(L0) {
+  const r = L0.res, W = 940, H = 330, L = 66, Rm = 24, T = 44, B = 40, pw = W - L - Rm, ph = H - T - B, d = dec();
+  const span = r.xmax - r.xmin, x0 = r.xmin - span * 0.05, x1 = r.xmax + span * 0.05;
+  const bands = []; for (let q = 0; q <= 60; q++) { const xv = r.xmin + span * q / 60; bands.push([xv].concat(r.band(xv))); }
+  let ys = r.ys.concat([0]); bands.forEach(b => ys.push(b[1], b[2]));
+  let mn = Math.min.apply(null, ys), mx = Math.max.apply(null, ys); const pad = (mx - mn) * 0.08 || 0.001; mn -= pad; mx += pad;
+  const tk = niceTicks(mn, mx, 6); mn = Math.min(mn, tk.ticks[0]); mx = Math.max(mx, tk.ticks[tk.ticks.length - 1]);
+  const xt = niceTicks(x0, x1, 8);
+  const y = v => T + ph - (v - mn) / (mx - mn) * ph, x = v => L + (v - x0) / (x1 - x0) * pw;
+  let s = svgHead(W, H, 'Linearity Grafiği — Bias × Referans Değer', 'Bias = ' + fmt(r.b, d + 4) + ' + ' + r.a.toExponential(3) + ' · Ref') + yGrid(tk, y, L, L + pw);
+  xt.ticks.forEach(t => { if (t < x0 || t > x1) return; s += '<text x="' + x(t) + '" y="' + (T + ph + 14) + '" font-size="10.5" fill="#475467" text-anchor="middle">' + t.toFixed(xt.dp) + '</text>'; });
+  s += '<rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="#98A2B3"/>';
+  s += '<polygon fill="#DCE7F5" fill-opacity="0.7" points="' + bands.map(b => x(b[0]).toFixed(1) + ',' + y(b[2]).toFixed(1)).join(' ') + ' ' + bands.slice().reverse().map(b => x(b[0]).toFixed(1) + ',' + y(b[1]).toFixed(1)).join(' ') + '"/>';
+  s += '<polyline fill="none" stroke="#2A78D6" stroke-dasharray="5 4" stroke-width="1.2" points="' + bands.map(b => x(b[0]).toFixed(1) + ',' + y(b[1]).toFixed(1)).join(' ') + '"/>';
+  s += '<polyline fill="none" stroke="#2A78D6" stroke-dasharray="5 4" stroke-width="1.2" points="' + bands.map(b => x(b[0]).toFixed(1) + ',' + y(b[2]).toFixed(1)).join(' ') + '"/>';
+  s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#B42318" stroke-width="1.4"/>';
+  s += '<line x1="' + x(r.xmin) + '" x2="' + x(r.xmax) + '" y1="' + y(r.b + r.a * r.xmin) + '" y2="' + y(r.b + r.a * r.xmax) + '" stroke="#1F3A5F" stroke-width="2"/>';
+  r.xs.forEach((xv, i) => { s += '<circle cx="' + x(xv) + '" cy="' + y(r.ys[i]) + '" r="3" fill="#98A2B3" fill-opacity="0.75"/>'; });
+  r.perRef.forEach(pr => { s += '<g><title>Ref ' + fmt(pr.ref, d + 1) + ' · Ort. bias ' + fmt(pr.bias, d + 4) + '</title><rect x="' + (x(pr.ref) - 4.5) + '" y="' + (y(pr.bias) - 4.5) + '" width="9" height="9" fill="#0F172A" stroke="#fff" stroke-width="1.2"/><circle cx="' + x(pr.ref) + '" cy="' + y(pr.bias) + '" r="11" fill="transparent"/></g>'; });
+  const lg = [['line', '#1F3A5F', 'Regresyon'], ['dash', '#2A78D6', '%95 güven bandı'], ['line', '#B42318', 'Bias = 0'], ['dot', '#98A2B3', 'Tekil bias'], ['sq', '#0F172A', 'Ortalama bias']];
+  let lx = L + 4; lg.forEach(l => {
+    if (l[0] === 'line' || l[0] === 'dash') s += '<line x1="' + lx + '" x2="' + (lx + 16) + '" y1="' + (T - 10) + '" y2="' + (T - 10) + '" stroke="' + l[1] + '" stroke-width="2"' + (l[0] === 'dash' ? ' stroke-dasharray="4 3"' : '') + '/>';
+    else if (l[0] === 'dot') s += '<circle cx="' + (lx + 8) + '" cy="' + (T - 10) + '" r="3.5" fill="' + l[1] + '"/>';
+    else s += '<rect x="' + (lx + 4) + '" y="' + (T - 14) + '" width="8" height="8" fill="' + l[1] + '"/>';
+    s += '<text x="' + (lx + 21) + '" y="' + (T - 6) + '" font-size="11" fill="#1E293B">' + l[2] + '</text>'; lx += 34 + l[2].length * 6.3;
+  });
+  s += '<text x="' + (L + pw / 2) + '" y="' + (H - 6) + '" font-size="10.5" fill="#475467" text-anchor="middle">Referans değer (' + esc(S.info.unit) + ')</text>';
+  return s + '</svg>';
+}
+function linTablesHTML(L0) {
+  const r = L0.res, d = dec();
+  let h = '<table class="t"><tbody>' + [
+    ['Eğim (a)', r.a.toExponential(4), 'p = ' + fmtP(r.pA)], ['Kesişim (b)', fmt(r.b, d + 5), 'p = ' + fmtP(r.pB)], ['Regresyon std. hatası (s)', fmt(r.s, d + 5), ''],
+    ['R²', fmt(r.R2, 4), ''], ['t (eğim) / t (kesişim)', fmt(r.tA, 3) + ' / ' + fmt(r.tB, 3), 't krit = ' + fmt(r.tc, 3) + ' (df=' + r.df + ')'],
+    ['%Linearity = 100·|a|', fmt(r.pctLin, 4), ''], ['Linearity = |a| × 6σ<sub>proses</sub>', isFinite(r.linPV) ? fmt(r.linPV, d + 4) : '—', isFinite(r.linPV) ? '' : 'proses σ girilmedi'],
+    ['Ortalama bias', fmt(r.avgBias, d + 4), '%Tol = ' + fmtPct(r.pctAvgBiasTol)]
+  ].map(x => '<tr><td>' + x[0] + '</td><td class="n">' + x[1] + '</td><td class="n" style="color:#667085">' + x[2] + '</td></tr>').join('') + '</tbody></table>';
+  h += '<div class="secttl">Referans Bazında Bias</div><table class="t"><thead><tr><th class="n">Referans</th><th class="n">Ortalama</th><th class="n">Bias</th><th class="n">σ</th><th class="n">t</th><th class="n">p</th><th class="n">%Bias (Tol)</th></tr></thead><tbody>';
+  r.perRef.forEach(p => { h += '<tr><td class="n">' + fmt(p.ref, d + 1) + '</td><td class="n">' + fmt(p.mean, d + 3) + '</td><td class="n">' + fmt(p.bias, d + 4) + '</td><td class="n">' + fmt(p.sd, d + 4) + '</td><td class="n">' + (p.t === Infinity ? '∞' : fmt(p.t, 3)) + '</td><td class="n ' + (p.p < 0.05 ? 'c-NOK' : '') + '">' + fmtP(p.p) + '</td><td class="n">' + fmtPct(p.pctTol) + '</td></tr>'; });
+  return h + '</tbody></table>';
+}
+function linVerdictHTML(L0) {
+  const r = L0.res;
+  return '<div class="verdict v-' + (r.ok ? 'OK' : 'NOK') + '"><div class="vl">LINEARITY DEĞERLENDİRMESİ (AIAG)</div><div class="vt">' + (r.ok ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ') + '</div><div class="vs">Eğim p = ' + fmtP(r.pA) + ' · Kesişim p = ' + fmtP(r.pB) + ' · %Linearity = ' + fmt(r.pctLin, 4) + '</div><div class="vc">' +
+    (r.ok ? '“Bias = 0” doğrusu ölçüm aralığı boyunca %95 güven bandı içinde kalıyor.' : '“Bias = 0” doğrusu güven bandının dışına çıkıyor → ölçüm aralığında doğrusallık/bias problemi var.') + '</div></div>';
+}
+function renderLinResults() {
+  const L0 = LIN = computeLin(), host = $('linResults');
+  if (!L0.ready) {
+    const msg = L0.error ? esc(L0.error) : L0.refMissing ? 'Tüm referans değerlerini girin.' : L0.errs.length ? L0.errs.length + ' hatalı değer: ' + L0.errs.slice(0, 5).map(e => 'Parça ' + (e.p + 1) + ' / Tekrar ' + (e.q + 1) + ' "' + esc(e.raw) + '" — ' + esc(e.msg)).join('<br>') : L0.empty ? L0.empty + ' boş ölçüm hücresi var.' : 'Yetersiz veri.';
+    host.innerHTML = '<div class="panel"><div class="pb"><div class="empty-state">' + msg + '</div></div></div>'; return;
+  }
+  const r = L0.res, notes = [];
+  if (S.lin.g < 5) notes.push(['warn', 'AIAG en az 5 referans parça önerir (g = ' + S.lin.g + ').']);
+  if (S.lin.m < 10) notes.push(['warn', 'AIAG her referans için en az 10 ölçüm önerir (m = ' + S.lin.m + ').']);
+  if (!r.ok) {
+    notes.push(['bad', 'Olası nedenler: cihazın ölçüm aralığının uçlarında kalibrasyon hatası, aşınmış çene/örs (belirli boyut bölgesinde), kumpas cetvelinde/mikrometre vida milinde eğrilik veya hatve hatası, minimum/maksimum aralıkta kullanım, referans değerlerin hatalı olması, sıcaklık.']);
+    notes.push(['info', 'Aksiyon: Cihazı tüm ölçüm aralığında kalibre ettirin; cihazı yalnızca linearity’nin kabul edilebilir olduğu aralıkta kullanın veya müşteri onaylı düzeltme eğrisi uygulayın.']);
+  }
+  if (!r.ok && r.pA >= 0.05 && r.pB >= 0.05) notes.push(['warn', 'Eğim ve kesişim t-testleri anlamlı değil (p ≥ 0.05) ancak AIAG grafik kriteri (Bias = 0 doğrusunun güven bandı içinde kalması) sağlanmıyor: sonuç sınırda. Çözünürlüğün etkisini ve referans değerlerini gözden geçirip ölçüm sayısını artırarak tekrarlayın.']);
+  r.perRef.forEach(p => { if (p.p < 0.05) notes.push(['info', 'Ref ' + fmt(p.ref, dec() + 1) + ' noktasında bias anlamlı (p = ' + fmtP(p.p) + ').']); });
+  host.innerHTML = '<div class="res-top" style="grid-template-columns:minmax(0,1fr)">' + linVerdictHTML(L0) + '</div>' +
+    '<div class="cols-res"><div class="panel"><div class="pb">' + chartLin(L0) + '</div></div><div><div class="panel"><div class="ph"><h3>Regresyon ve Bias Tabloları</h3></div><div class="pb tscroll">' + linTablesHTML(L0) + '</div></div>' +
+    (notes.length ? '<div class="panel"><div class="ph"><h3>Değerlendirme</h3></div><div class="pb"><ul class="rc">' + notes.map(n => '<li class="' + n[0] + '"><div class="tx">' + esc(n[1]) + '</div></li>').join('') + '</ul></div></div>' : '') + '</div></div>';
+}
+
+/* ---------- Kriterler sekmesi ---------- */
+function renderRef() {
+  $('refHost').innerHTML = '<div class="cols2"><div class="panel"><div class="ph"><h3>Gage R&amp;R Kabul Kriterleri — AIAG MSA 4. Baskı</h3></div><div class="pb">' +
+    '<table class="t"><thead><tr><th>Karar</th><th>%GRR</th><th>ndc</th><th>Açıklama</th></tr></thead><tbody>' +
+    '<tr><td class="c-OK">UYGUN</td><td>&lt; %10</td><td>≥ 5</td><td>Ölçüm sistemi kabul edilebilir.</td></tr>' +
+    '<tr><td class="c-COND">ŞARTLI UYGUN</td><td>%10 – %30</td><td>≥ 5</td><td>Uygulamanın önemi, cihaz maliyeti, tamir maliyeti vb. faktörlere göre; müşteri onayı ile kabul edilebilir.</td></tr>' +
+    '<tr><td class="c-NOK">UYGUN DEĞİL</td><td>&gt; %30</td><td>veya &lt; 5</td><td>İyileştirme gerekli; ölçüm sistemi kullanılmamalı.</td></tr></tbody></table>' +
+    '<div class="secttl" style="margin-top:12px">Tanımlar</div><ul class="notes">' +
+    '<li><b>EV</b> — Tekrarlanabilirlik (ekipman varyasyonu): aynı operatör, aynı parça, aynı cihaz.</li>' +
+    '<li><b>AV</b> — Yeniden üretilebilirlik (operatör varyasyonu) + Parça × Operatör etkileşimi.</li>' +
+    '<li><b>GRR</b> = √(EV² + AV²) · <b>TV</b> = √(GRR² + PV²) · <b>%GRR</b> = 100 × GRR / TV</li>' +
+    '<li><b>%Tolerans</b> = 100 × 6·σ<sub>GRR</sub> / (USL − LSL) — ürün kontrolü (kabul/ret) amaçlı ölçümler için.</li>' +
+    '<li><b>%TV</b> — proses kontrolü (SPC) amaçlı ölçümler için; parçaların proses varyasyonunu temsil etmesi gerekir.</li>' +
+    '<li><b>ndc</b> = 1.41 × PV / GRR (tam sayıya kesilir) — ≥ 5 olmalıdır.</li>' +
+    '<li><b>1/10 kuralı</b> — cihaz çözünürlüğü toleransın (veya proses 6σ’nın) en fazla 1/10’u olmalıdır.</li></ul></div></div>' +
+    '<div class="panel"><div class="ph"><h3>Çalışma Tasarımı ve Metot Seçimi</h3></div><div class="pb"><table class="t"><thead><tr><th>Tasarım</th><th>Uygulanan analiz</th></tr></thead><tbody>' +
+    '<tr><td>k ≥ 2, n ≥ 2, r ≥ 2</td><td>İki yönlü ANOVA (etkileşim p ≥ 0.25 ise havuzlanmış model) + Xbar-R karşılaştırma. Önerilen: k = 3, n = 10, r = 2–3.</td></tr>' +
+    '<tr><td>k = 1, n ≥ 2, r ≥ 2</td><td>Tek yönlü ANOVA: yalnızca EV ve PV. Operatör etkisi olmayan otomatik sistemler için.</td></tr>' +
+    '<tr><td>k ≥ 2, n ≥ 2, r = 1</td><td>Tekrarsız ANOVA: EV ve etkileşim ayrıştırılamaz — yalnızca gösterge, karar verilmez.</td></tr>' +
+    '<tr><td>n = 1, r ≥ 2</td><td>Tek parça: PV yok; %TV/ndc için proses σ gerekir. Bias çalışması önerilir.</td></tr>' +
+    '<tr><td>r = 1 ve (k = 1 veya n = 1)</td><td>Analiz yapılamaz.</td></tr></tbody></table>' +
+    '<div class="secttl" style="margin-top:12px">Bias ve Linearity</div><ul class="notes">' +
+    '<li><b>Bias</b>: Referans parça ≥ 10 (tercihen 15+) kez ölçülür. %95 güven aralığı sıfırı içeriyorsa bias kabul edilebilir.</li>' +
+    '<li><b>Linearity</b>: Aralığı kapsayan ≥ 5 referans parça, her biri ≥ 10 kez. “Bias = 0” doğrusu %95 güven bandı içinde kalmalıdır.</li>' +
+    '<li>Cg/Cgk (VDA 5 Tip-1) yalnızca bilgi amaçlı gösterilir; AIAG kabul kriteri değildir.</li></ul>' +
+    '<div class="secttl" style="margin-top:12px">Sabitler</div><div class="hint">K1 = 1/d₂ (r), K2 = 1/d₂* (k, g=1), K3 = 1/d₂* (n, g=1); D3, D4, A2 kontrol grafiği sabitleri. Örn. K1(r=2) = 0.8862, K1(r=3) = 0.5908, K2(k=3) = 0.5231, K3(n=10) = 0.3146.</div>' +
+    '</div></div></div>';
+}
+
+/* =====================================================================
+   EXCEL (.xlsx) YAZMA / OKUMA — dış kütüphane yok
+   ===================================================================== */
+const XL = (function () {
+  const enc = new TextEncoder();
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const parts = [], central = []; let offset = 0;
+    files.forEach(f => {
+      const nm = enc.encode(f.name), d = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(d);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, d.length, true);
+      lh.setUint32(22, d.length, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), nm, d);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, d.length, true); ch.setUint32(24, d.length, true); ch.setUint16(28, nm.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nm);
+      offset += 30 + nm.length + d.length;
+    });
+    const cdSize = central.reduce((s, a) => s + a.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  const X = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colL = c => { let s = ''; c++; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
+  // Stil indeksleri
+  const ST = { title: 1, head: 2, label: 3, text: 4, num: 5, inD: d => 6 + Math.min(Math.max(d, 1), 4) - 1, numD: d => 10 + Math.min(Math.max(d, 1), 4) - 1,
+    vOK: 14, vCOND: 15, vNOK: 16, vNA: 17, note: 18, wrap: 19, inText: 20, int: 21, pct: 22, bold: 23 };
+  const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="4"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="0.00"/><numFmt numFmtId="166" formatCode="0.000"/><numFmt numFmtId="167" formatCode="0.0000"/></numFmts>' +
+    '<fonts count="8"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF1F3A5F"/><name val="Arial"/></font>' +
+    '<font><b/><sz val="12"/><color rgb="FF166534"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FF92400E"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FFB42318"/><name val="Arial"/></font>' +
+    '<font><i/><sz val="9"/><color rgb="FF475467"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FF475467"/><name val="Arial"/></font></fonts>' +
+    '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF9DB"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF98A2B3"/></left><right style="thin"><color rgb="FF98A2B3"/></right><top style="thin"><color rgb="FF98A2B3"/></top><bottom style="thin"><color rgb="FF98A2B3"/></bottom><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="24">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+    [164, 165, 166, 167].map(f => '<xf numFmtId="' + f + '" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>').join('') +
+    [164, 165, 166, 167].map(f => '<xf numFmtId="' + f + '" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>').join('') +
+    [3, 4, 5, 7].map(f => '<xf numFmtId="0" fontId="' + f + '" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>').join('') +
+    '<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>' +
+    '<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+    '<xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  function sheetXml(sh) {
+    let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+    x += '<sheetViews><sheetView workbookViewId="0" showGridLines="' + (sh.grid === false ? '0' : '1') + '"/></sheetViews><sheetFormatPr defaultRowHeight="13.5"/>';
+    if (sh.cols) x += '<cols>' + sh.cols.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>';
+    x += '<sheetData>';
+    sh.rows.forEach((row, ri) => {
+      if (!row) return;
+      const cells = Array.isArray(row) ? row : row.c, ht = Array.isArray(row) ? null : row.ht;
+      x += '<row r="' + (ri + 1) + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>';
+      (cells || []).forEach((c, ci) => {
+        if (c == null) return;
+        const o = (typeof c === 'object') ? c : { v: c };
+        const ref = colL(ci) + (ri + 1), s = o.s ? ' s="' + o.s + '"' : '';
+        if (typeof o.v === 'number' && isFinite(o.v)) x += '<c r="' + ref + '"' + s + '><v>' + (+o.v.toPrecision(15)) + '</v></c>';
+        else if (o.v == null || o.v === '' || (typeof o.v === 'number')) x += '<c r="' + ref + '"' + s + '/>';
+        else x += '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + X(o.v) + '</t></is></c>';
+      });
+      x += '</row>';
+    });
+    x += '</sheetData>';
+    if (sh.merges && sh.merges.length) x += '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>';
+    x += '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToHeight="0"/>';
+    return x + '</worksheet>';
+  }
+  function build(sheets) {
+    const names = sheets.map(s => s.name.replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31));
+    const files = [
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' + names.map((n, i) => '<sheet name="' + X(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', data: STYLES }
+    ];
+    sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s) }));
+    return zip(files);
+  }
+
+  /* ----- Okuma ----- */
+  async function unzip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Dosya geçerli bir .xlsx (ZIP) yapısında değil.');
+    const cnt = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const files = {};
+    for (let e = 0; e < cnt; e++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
+      files[td.decode(u8.subarray(p + 46, p + 46 + nlen))] = { method, csize, loff };
+      p += 46 + nlen + xlen + clen;
+    }
+    async function read(name) {
+      const key = Object.keys(files).find(k => k.toLowerCase() === name.toLowerCase()); const f = files[key]; if (!f) return null;
+      const start = f.loff + 30 + dv.getUint16(f.loff + 26, true) + dv.getUint16(f.loff + 28, true), data = u8.slice(start, start + f.csize);
+      if (f.method === 0) return td.decode(data);
+      if (f.method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('Bu tarayıcı sıkıştırılmış .xlsx açmayı desteklemiyor. Güncel Chrome/Edge kullanın veya dosyayı CSV olarak kaydedin.');
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return td.decode(await new Response(stream).arrayBuffer());
+      }
+      throw new Error('Desteklenmeyen ZIP sıkıştırma yöntemi: ' + f.method);
+    }
+    return { read };
+  }
+  const byTag = (n, t) => Array.from(n.getElementsByTagNameNS('*', t));
+  async function readXlsx(buf) {
+    const z = await unzip(buf), P = new DOMParser();
+    const wbx = await z.read('xl/workbook.xml'); if (!wbx) throw new Error('xl/workbook.xml bulunamadı.');
+    const wb = P.parseFromString(wbx, 'application/xml');
+    const relx = await z.read('xl/_rels/workbook.xml.rels'), relMap = {};
+    if (relx) byTag(P.parseFromString(relx, 'application/xml'), 'Relationship').forEach(r => { relMap[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    let ss = []; const sst = await z.read('xl/sharedStrings.xml');
+    if (sst) ss = byTag(P.parseFromString(sst, 'application/xml'), 'si').map(si => byTag(si, 't').map(t => t.textContent).join(''));
+    const sheets = [];
+    for (const sh of byTag(wb, 'sheet')) {
+      const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+      let tgt = relMap[rid]; if (!tgt) continue;
+      tgt = tgt.charAt(0) === '/' ? tgt.slice(1) : 'xl/' + tgt.replace(/^\.\//, '');
+      const xml = await z.read(tgt); if (!xml) continue;
+      const doc = P.parseFromString(xml, 'application/xml'), grid = [];
+      byTag(doc, 'c').forEach(c => {
+        const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute('r') || ''); if (!m) return;
+        let col = 0; for (const ch of m[1]) col = col * 26 + ch.charCodeAt(0) - 64; col--;
+        const row = +m[2] - 1, t = c.getAttribute('t'), vEl = byTag(c, 'v')[0];
+        let val = '';
+        if (t === 's') val = vEl ? (ss[+vEl.textContent] || '') : '';
+        else if (t === 'inlineStr') val = byTag(c, 't').map(x => x.textContent).join('');
+        else { val = vEl ? vEl.textContent : ''; if (t !== 'str' && t !== 'e' && t !== 'b' && val !== '' && !isNaN(+val)) val = { num: +val }; }
+        (grid[row] = grid[row] || [])[col] = val;
+      });
+      sheets.push({ name: sh.getAttribute('name'), grid });
+    }
+    return sheets;
+  }
+  function readSpreadsheetML(text) {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('XML dosyası okunamadı.');
+    const NS = 'urn:schemas-microsoft-com:office:spreadsheet', ga = (el, a) => el.getAttributeNS(NS, a) || el.getAttribute('ss:' + a);
+    return byTag(doc, 'Worksheet').map(ws => {
+      const grid = []; let r = -1;
+      byTag(ws, 'Row').forEach(row => {
+        const ri = ga(row, 'Index'); r = ri ? +ri - 1 : r + 1; let c = -1;
+        byTag(row, 'Cell').forEach(cell => {
+          const ci = ga(cell, 'Index'); c = ci ? +ci - 1 : c + 1;
+          const data = byTag(cell, 'Data')[0];
+          if (data) { const ty = ga(data, 'Type'); (grid[r] = grid[r] || [])[c] = ty === 'Number' ? { num: +data.textContent } : data.textContent; }
+          const ma = ga(cell, 'MergeAcross'); if (ma) c += +ma;
+        });
+      });
+      return { name: ga(ws, 'Name'), grid };
+    });
+  }
+  function readCSV(text) {
+    text = text.replace(/^﻿/, '');
+    const first = (text.split(/\r?\n/).find(l => l.trim()) || '');
+    const delim = first.indexOf('\t') >= 0 ? '\t' : (first.split(';').length >= first.split(',').length ? ';' : ',');
+    const grid = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); grid.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); grid.push(row); }
+    return [{ name: 'CSV', grid }];
+  }
+  return { build, readXlsx, readSpreadsheetML, readCSV, ST, colL };
+})();
+
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const safeName = s => String(s || '').replace(/[^\w\-.ğüşıöçĞÜŞİÖÇ]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+function fileBase(prefix) { return prefix + (S.info.partNo ? '_' + safeName(S.info.partNo) : '') + (S.info.charName ? '_' + safeName(S.info.charName) : '') + '_' + todayISO(); }
+
+/* ---------- Meta satırları (şablon & rapor ortak) ---------- */
+function metaRows(forTemplate) {
+  const I = S.info, tol = tolInfo(), ST = XL.ST, inS = forTemplate ? ST.inText : ST.text;
+  const val = (v, s) => ({ v, s: s || inS });
+  const nv = v => isFinite(v) ? val(v) : val('');
+  return [
+    ['Firma / Tesis', val(I.company)], ['Cihaz Tipi', val(I.deviceType)], ['Cihaz No', val(I.deviceNo)], ['Seri No', val(I.serialNo)],
+    ['Kalibrasyon Geçerlilik Tarihi', val(I.calDate ? fmtDateTR(I.calDate) : '')], ['Cihaz Hassasiyeti', val(I.precision)], ['Birim', val(I.unit)],
+    ['Parça No', val(I.partNo)], ['Parça Adı', val(I.partName)], ['Özellik Adı', val(I.charName)], ['Karakteristik Sınıfı', val(I.charClass)],
+    ['Nominal', nv(num(I.nominal))], ['Alt Spesifikasyon Limiti (LSL)', nv(tol.lsl)], ['Üst Spesifikasyon Limiti (USL)', nv(tol.usl)],
+    ['Çalışma Tarihi', val(I.studyDate ? fmtDateTR(I.studyDate) : '')], ['Hazırlayan', val(I.preparedBy)], ['Onaylayan', val(I.approvedBy)]
+  ].map(r => [{ v: r[0], s: ST.label }, r[1]]);
+}
+
+function exportTemplate() {
+  const { k, n, r } = S.design, ST = XL.ST, d = dec();
+  const rows = [], merges = [];
+  rows.push([{ v: 'MSA GAGE R&R VERİ ŞABLONU — AIAG MSA 4. Baskı', s: ST.title }]);
+  rows.push([{ v: 'Sarı hücreleri doldurun. Ölçümleri cihaz hassasiyetinde girin (ör. ' + S.info.precision + ' → ' + (25).toFixed(d) + '). Başlık ve satır yapısını değiştirmeyin; dosyayı .xlsx olarak kaydedip programa yükleyin.', s: ST.note }]);
+  merges.push('A2:' + XL.colL(Math.max(r + 1, 6)) + '2');
+  rows.push(null);
+  metaRows(true).forEach(m => rows.push(m));
+  rows.push([{ v: 'Operatör Sayısı (k)', s: ST.label }, { v: k, s: ST.int }]);
+  rows.push([{ v: 'Parça Sayısı (n)', s: ST.label }, { v: n, s: ST.int }]);
+  rows.push([{ v: 'Tekrar Sayısı (r)', s: ST.label }, { v: r, s: ST.int }]);
+  rows.push(null);
+  const hdr = [{ v: 'Operatör', s: ST.head }, { v: 'Parça No', s: ST.head }];
+  for (let m = 0; m < r; m++) hdr.push({ v: 'Tekrar ' + (m + 1), s: ST.head });
+  rows.push(hdr);
+  for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) {
+    const row = [{ v: S.design.operators[i], s: ST.bold }, { v: S.design.parts[j], s: ST.text }];
+    for (let m = 0; m < r; m++) row.push({ v: '', s: ST.inD(d) });
+    rows.push(row);
+  }
+  rows[1] = { c: rows[1], ht: 28 };
+  const cols = [32, 22]; for (let m = 0; m < r; m++) cols.push(11);
+  const help = { name: 'Açıklama', cols: [110], grid: false, rows: [
+    [{ v: 'Şablon Kullanım Talimatı', s: ST.title }], null,
+    ['1. "Veri Şablonu" sayfasındaki sarı meta alanlarını (cihaz, parça, tolerans) kontrol edin/doldurun.'],
+    ['2. Her operatör her parçayı ' + r + ' kez, rastgele sırayla ve önceki sonuçları görmeden ölçmelidir.'],
+    ['3. Ölçümleri cihazın hassasiyetinde yazın: ' + S.info.precision + ' ' + S.info.unit + ' → ' + d + ' ondalık basamak' + (['0.05', '0.02', '0.005'].indexOf(S.info.precision) >= 0 ? ' ve ' + S.info.precision + ' adımının katları' : '') + '.'],
+    ['4. Ondalık ayırıcı olarak virgül veya nokta kullanılabilir; program otomatik normalize eder.'],
+    ['5. Operatör/parça sayısını değiştirmek isterseniz satır ekleyebilirsiniz: her satır = bir operatör + bir parça, sütunlar = Tekrar 1..r.'],
+    ['6. Dosyayı kaydedip programda "Excel Dosyasından Veri Yükle" ile açın. Hatalı hücreler kırmızı çerçeveyle işaretlenir.'],
+    null, [{ v: 'Oluşturma: ' + new Date().toLocaleString('tr-TR') + ' — MSA Analiz', s: ST.note }]
+  ] };
+  download(XL.build([{ name: 'Veri Şablonu', cols, rows, merges }, help]), fileBase('MSA_Sablon') + '.xlsx');
+  toast('Boş veri şablonu indirildi (' + k + ' operatör × ' + n + ' parça × ' + r + ' tekrar).');
+}
+
+function exportReport() {
+  const R = CUR, ST = XL.ST, d = dec();
+  if (!R.ready) { toast('Rapor için tüm ölçümler geçerli olmalıdır (' + R.errors.length + ' hatalı, ' + R.empty + ' boş hücre).', true); return; }
+  const wrapRow = (txt, s, cols) => ({ c: [{ v: txt, s: s || ST.wrap }], ht: Math.max(15, 13 * Math.ceil(String(txt).length / (cols || 105))) });
+  /* --- Sayfa 1: Özet --- */
+  const r1 = [], m1 = [], mergeRow = (ri, last) => m1.push('A' + (ri + 1) + ':' + (last || 'G') + (ri + 1));
+  r1.push([{ v: 'MSA — GAGE R&R ÖZET RAPORU VE DENETÇİ YORUMU (AIAG MSA 4. Baskı / IATF 16949)', s: ST.title }]);
+  r1.push([{ v: 'Rapor oluşturma: ' + new Date().toLocaleString('tr-TR'), s: ST.note }]);
+  r1.push(null);
+  metaRows(false).forEach(m => r1.push(m));
+  r1.push([{ v: 'Toplam Tolerans (USL − LSL)', s: ST.label }, { v: isFinite(R.tol.T) ? R.tol.T : '', s: ST.text }]);
+  r1.push([{ v: 'Çalışma Tasarımı', s: ST.label }, { v: R.k + ' operatör × ' + R.n + ' parça × ' + R.r + ' tekrar', s: ST.text }]);
+  r1.push([{ v: 'Operatörler', s: ST.label }, { v: S.design.operators.slice(0, R.k).join(', '), s: ST.text }]);
+  r1.push([{ v: 'Metot', s: ST.label }, { v: methodInfo(R).name + (R.method === 'FULL' ? (R.an.includeInt ? ' — etkileşimli model' : ' — etkileşimsiz (havuzlanmış) model') : ''), s: ST.text }]);
+  r1.push(null);
+  r1.push([{ v: 'MSA KARARI', s: ST.label }, { v: VERDICT_TXT[R.dec.verdict], s: ST['v' + R.dec.verdict] }]);
+  r1.push([{ v: 'Karar bazı', s: ST.label }, { v: R.dec.basisLabel, s: ST.text }]);
+  r1.push([{ v: '%GRR (karar)', s: ST.label }, { v: R.dec.pct, s: ST.pct }]);
+  r1.push([{ v: 'ndc', s: ST.label }, { v: isFinite(R.m.ndc) ? R.m.ndc : '∞', s: ST.int }]);
+  r1.push(null);
+  r1.push(['Kaynak', 'Varyans Bileşeni', '%Katkı', 'Std. Sapma (σ)', '6σ', '%TV', '%Tolerans'].map(v => ({ v, s: ST.head })));
+  R.m.rows.forEach(x => {
+    if ((x.key === 'OP' || x.key === 'INT') && R.k < 2) return;
+    if (x.key === 'INT' && !(R.method === 'FULL' && R.an.includeInt)) return;
+    r1.push([{ v: x.name.trim(), s: x.key === 'GRR' ? ST.bold : ST.text }, { v: x.vc, s: ST.num }, { v: x.contrib, s: ST.pct }, { v: x.sd, s: ST.num }, { v: x.sv, s: ST.num }, { v: x.pctSV, s: ST.pct }, { v: isFinite(x.pctTol) ? x.pctTol : '—', s: ST.pct }]);
+  });
+  r1.push(null);
+  r1.push([{ v: 'KÖK NEDEN DEĞERLENDİRMESİ', s: ST.head }]); mergeRow(r1.length - 1);
+  R.rc.C.forEach(c => { r1.push(wrapRow('[' + ({ bad: 'KRİTİK', warn: 'UYARI', info: 'BİLGİ', ok: 'OLUMLU' }[c.l]) + '] ' + c.t + ' — ' + c.x)); mergeRow(r1.length - 1); });
+  r1.push(null);
+  r1.push([{ v: 'AKSİYON ÖNERİLERİ (' + S.info.deviceType + ')', s: ST.head }]); mergeRow(r1.length - 1);
+  R.rc.A.forEach((a, i) => { r1.push(wrapRow((i + 1) + '. ' + a)); mergeRow(r1.length - 1); });
+  r1.push(null);
+  r1.push([{ v: 'DENETÇİ NOTLARI', s: ST.head }]); mergeRow(r1.length - 1);
+  methodInfo(R).notes.concat(R.rc.N).forEach(a => { r1.push(wrapRow('• ' + a)); mergeRow(r1.length - 1); });
+  r1.push(null);
+  r1.push(['Xbar-R Karşılaştırma', 'σ', '6σ', '%TV', '%Tolerans'].map(v => ({ v, s: ST.head })));
+  R.mx.rows.forEach(x => r1.push([{ v: x.name, s: ST.text }, { v: x.sd, s: ST.num }, { v: x.sv, s: ST.num }, { v: x.pctSV, s: ST.pct }, { v: isFinite(x.pctTol) ? x.pctTol : '—', s: ST.pct }]));
+  r1.push([{ v: 'ndc (Xbar-R)', s: ST.text }, { v: isFinite(R.mx.ndc) ? R.mx.ndc : '—', s: ST.int }]);
+  r1.push(null);
+  r1.push([{ v: 'Hazırlayan', s: ST.label }, { v: S.info.preparedBy, s: ST.text }, null, { v: 'Onaylayan', s: ST.label }, { v: S.info.approvedBy, s: ST.text }]);
+  /* --- Sayfa 2: Ham veri --- */
+  const r2 = [], { k, n, r } = R, xr = R.xr;
+  const h2 = [{ v: 'Operatör', s: ST.head }, { v: 'Parça No', s: ST.head }];
+  for (let m = 0; m < r; m++) h2.push({ v: 'Tekrar ' + (m + 1), s: ST.head });
+  h2.push({ v: 'Ortalama', s: ST.head }, { v: 'Aralık', s: ST.head });
+  r2.push([{ v: 'HAM ÖLÇÜM VERİLERİ (' + S.info.unit + ', hassasiyet ' + S.info.precision + ')', s: ST.title }]); r2.push(null); r2.push(h2);
+  for (let i = 0; i < k; i++) for (let j = 0; j < n; j++) {
+    const row = [{ v: S.design.operators[i], s: ST.bold }, { v: S.design.parts[j], s: ST.text }];
+    R.X[i][j].forEach(v => row.push({ v, s: ST.numD(d) }));
+    row.push({ v: xr.XB[i][j], s: ST.numD(Math.min(d + 2, 4)) }, { v: r >= 2 ? xr.R[i][j] : '', s: ST.numD(d) });
+    r2.push(row);
+  }
+  r2.push(null);
+  r2.push([{ v: 'ÖZET', s: ST.head }, { v: 'Değer', s: ST.head }]);
+  for (let i = 0; i < k; i++) { r2.push([{ v: S.design.operators[i] + ' — Ortalama', s: ST.label }, { v: xr.opMean[i], s: ST.numD(4) }]); if (r >= 2) r2.push([{ v: S.design.operators[i] + ' — R̄', s: ST.label }, { v: xr.Rbar_i[i], s: ST.numD(4) }]); }
+  for (let j = 0; j < n; j++) r2.push([{ v: 'Parça ' + S.design.parts[j] + ' — Ortalama', s: ST.label }, { v: xr.partMean[j], s: ST.numD(4) }]);
+  r2.push([{ v: 'Genel ortalama (X̿)', s: ST.label }, { v: xr.grand, s: ST.numD(4) }]);
+  if (r >= 2) { r2.push([{ v: 'R̿', s: ST.label }, { v: xr.Rbb, s: ST.numD(4) }]); r2.push([{ v: 'X̄diff', s: ST.label }, { v: xr.Xdiff, s: ST.numD(4) }]); }
+  r2.push([{ v: 'Rp (parça ortalamaları aralığı)', s: ST.label }, { v: xr.Rp, s: ST.numD(4) }]);
+  if (xr.lim) {
+    r2.push([{ v: 'R grafiği ÜKS / AKS', s: ST.label }, { v: xr.lim.UCLR, s: ST.numD(4) }, { v: xr.lim.LCLR, s: ST.numD(4) }]);
+    r2.push([{ v: 'X̄ grafiği ÜKS / AKS', s: ST.label }, { v: xr.lim.UCLX, s: ST.numD(4) }, { v: xr.lim.LCLX, s: ST.numD(4) }]);
+  }
+  const c2 = [28, 12]; for (let m = 0; m < r; m++) c2.push(10); c2.push(12, 10);
+  /* --- Sayfa 3: ANOVA --- */
+  const r3 = [];
+  r3.push([{ v: 'ANOVA VE VARYANS BİLEŞENLERİ', s: ST.title }]); r3.push(null);
+  R.an.tables.forEach(t => {
+    r3.push([{ v: t.title, s: ST.bold }]);
+    r3.push(['Kaynak', 'SD (df)', 'KT (SS)', 'KO (MS)', 'F', 'p'].map(v => ({ v, s: ST.head })));
+    t.rows.forEach(x => r3.push([{ v: x.src, s: ST.text }, { v: x.df, s: ST.int }, { v: x.ss, s: ST.num }, { v: isFinite(x.ms) ? x.ms : '', s: ST.num }, { v: isFinite(x.F) ? x.F : (x.F === Infinity ? '∞' : ''), s: ST.num }, { v: isFinite(x.p) ? x.p : '', s: ST.num }]));
+    r3.push(null);
+  });
+  r3.push([{ v: 'Varyans Bileşenleri', s: ST.bold }]);
+  r3.push(['Kaynak', 'Varyans', '%Katkı', 'σ', '6σ', '%TV', '%Tolerans'].map(v => ({ v, s: ST.head })));
+  R.m.rows.forEach(x => r3.push([{ v: x.name.trim(), s: ST.text }, { v: x.vc, s: ST.num }, { v: x.contrib, s: ST.pct }, { v: x.sd, s: ST.num }, { v: x.sv, s: ST.num }, { v: x.pctSV, s: ST.pct }, { v: isFinite(x.pctTol) ? x.pctTol : '—', s: ST.pct }]));
+  r3.push([{ v: 'ndc', s: ST.text }, { v: isFinite(R.m.ndc) ? R.m.ndc : '∞', s: ST.int }]);
+  r3.push(null);
+  r3.push([{ v: 'Ayarlar', s: ST.bold }]);
+  r3.push([{ v: 'Etkileşim modeli', s: ST.label }, { v: { auto: 'Otomatik (α = 0.25)', always: 'Her zaman etkileşimli', never: 'Her zaman etkileşimsiz' }[S.design.intMode], s: ST.text }]);
+  r3.push([{ v: 'Parça × Operatör p', s: ST.label }, { v: isFinite(R.an.pInt) ? R.an.pInt : '—', s: ST.num }]);
+  r3.push([{ v: 'TV kaynağı', s: ST.label }, { v: R.m.tvFromProcess ? 'Geçmiş proses σ = ' + R.procSigma : 'Çalışma parçaları', s: ST.text }]);
+  r3.push([{ v: 'Çalışma varyasyonu çarpanı', s: ST.label }, { v: '6σ (AIAG MSA 4)', s: ST.text }]);
+  const sheets = [
+    { name: 'MSA Özet Raporu', cols: [34, 24, 13, 15, 13, 12, 12], rows: r1, merges: m1 },
+    { name: 'Ham Veriler', cols: c2, rows: r2 },
+    { name: 'ANOVA ve Varyans', cols: [40, 14, 16, 16, 14, 12, 12], rows: r3 }
+  ];
+  /* --- Opsiyonel: Bias & Linearity --- */
+  if (BIAS && BIAS.ready) {
+    const b = BIAS.res, rb = [[{ v: 'BIAS ÇALIŞMASI (Bağımsız Numune Metodu)', s: ST.title }], null,
+      [{ v: 'Referans değer', s: ST.label }, { v: BIAS.ref, s: ST.num }], [{ v: 'Referans kaynağı', s: ST.label }, { v: S.bias.refSource, s: ST.text }], [{ v: 'Operatör', s: ST.label }, { v: S.bias.operator, s: ST.text }],
+      [{ v: 'Karar', s: ST.label }, { v: b.ok ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ', s: b.ok ? ST.vOK : ST.vNOK }],
+      [{ v: 'm', s: ST.label }, { v: b.m, s: ST.int }], [{ v: 'Ortalama', s: ST.label }, { v: b.mean, s: ST.num }], [{ v: 'Bias', s: ST.label }, { v: b.bias, s: ST.num }],
+      [{ v: 'σr (s)', s: ST.label }, { v: b.s, s: ST.num }], [{ v: 't', s: ST.label }, { v: isFinite(b.t) ? b.t : '∞', s: ST.num }], [{ v: 'p', s: ST.label }, { v: b.p, s: ST.num }],
+      [{ v: '%95 GA alt', s: ST.label }, { v: b.lo, s: ST.num }], [{ v: '%95 GA üst', s: ST.label }, { v: b.hi, s: ST.num }],
+      [{ v: '%Bias (Tolerans)', s: ST.label }, { v: isFinite(b.pctBiasTol) ? b.pctBiasTol : '—', s: ST.pct }], [{ v: 'Cg / Cgk (bilgi)', s: ST.label }, { v: isFinite(b.Cg) ? b.Cg : '—', s: ST.pct }, { v: isFinite(b.Cgk) ? b.Cgk : '—', s: ST.pct }],
+      null, [{ v: '#', s: ST.head }, { v: 'Ölçüm', s: ST.head }]];
+    BIAS.vals.forEach((v, i) => rb.push([{ v: i + 1, s: ST.int }, { v, s: ST.numD(d) }]));
+    sheets.push({ name: 'Bias', cols: [26, 16, 12], rows: rb });
+  }
+  if (LIN && LIN.ready) {
+    const l = LIN.res, rl = [[{ v: 'LINEARITY ÇALIŞMASI', s: ST.title }], null,
+      [{ v: 'Karar', s: ST.label }, { v: l.ok ? 'KABUL EDİLEBİLİR' : 'KABUL EDİLEMEZ', s: l.ok ? ST.vOK : ST.vNOK }],
+      [{ v: 'Eğim (a)', s: ST.label }, { v: l.a, s: ST.num }, { v: 'p = ' + fmtP(l.pA), s: ST.text }], [{ v: 'Kesişim (b)', s: ST.label }, { v: l.b, s: ST.num }, { v: 'p = ' + fmtP(l.pB), s: ST.text }],
+      [{ v: 's', s: ST.label }, { v: l.s, s: ST.num }], [{ v: 'R²', s: ST.label }, { v: isFinite(l.R2) ? l.R2 : '—', s: ST.num }], [{ v: '%Linearity', s: ST.label }, { v: l.pctLin, s: ST.num }],
+      null, ['Referans', 'Ortalama', 'Bias', 'σ', 't', 'p'].map(v => ({ v, s: ST.head }))];
+    l.perRef.forEach(p => rl.push([{ v: p.ref, s: ST.num }, { v: p.mean, s: ST.num }, { v: p.bias, s: ST.num }, { v: p.sd, s: ST.num }, { v: isFinite(p.t) ? p.t : '∞', s: ST.num }, { v: p.p, s: ST.num }]));
+    rl.push(null);
+    const hh = [{ v: 'Tekrar', s: ST.head }]; LIN.refs.forEach(rv => hh.push({ v: 'Ref ' + rv, s: ST.head })); rl.push(hh);
+    for (let q = 0; q < S.lin.m; q++) { const row = [{ v: q + 1, s: ST.int }]; LIN.D.forEach(col => row.push({ v: col[q], s: ST.numD(d) })); rl.push(row); }
+    sheets.push({ name: 'Linearity', cols: [22, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14], rows: rl });
+  }
+  download(XL.build(sheets), fileBase('MSA_Rapor') + '.xlsx');
+  toast('Excel raporu indirildi (' + sheets.length + ' çalışma sayfası).');
+}
+
+/* ---------- Excel / CSV içe aktarma ---------- */
+function normLabel(s) { return String(s == null ? '' : s).toLocaleLowerCase('tr-TR').replace(/[çğıöşüâî]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' }[c])).replace(/[^a-z0-9]/g, ''); }
+const cellStr = v => v == null ? '' : (typeof v === 'object' && v.num != null) ? String(parseFloat(v.num.toPrecision(12))) : String(v).trim();
+function toISODate(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'object' && v.num != null) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v.num) * 86400000); return d.toISOString().slice(0, 10); }
+  const s = String(v).trim(); let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  if ((m = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/.exec(s))) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  if (/^\d{5}(\.\d+)?$/.test(s)) return toISODate({ num: +s });
+  return '';
+}
+const META_MAP = [['firma', 'company'], ['cihaztip', 'deviceType'], ['cihazno', 'deviceNo'], ['serino', 'serialNo'], ['kalibrasyon', 'calDate'], ['cihazhassas', 'precision'], ['hassasiyet', 'precision'], ['cozunurluk', 'precision'],
+  ['parcano', 'partNo'], ['parcaadi', 'partName'], ['ozellik', 'charName'], ['karakteristik', 'charClass'], ['birim', 'unit'], ['nominal', 'nominal'],
+  ['altspes', 'lsl'], ['lsl', 'lsl'], ['altlimit', 'lsl'], ['ustspes', 'usl'], ['usl', 'usl'], ['ustlimit', 'usl'], ['calismatarih', 'studyDate'], ['hazirlayan', 'preparedBy'], ['onaylayan', 'approvedBy']];
+
+function applyImport(sheets) {
+  const meta = {}; let block = null;
+  sheets.forEach(sh => {
+    const g = sh.grid;
+    for (let ri = 0; ri < g.length; ri++) {
+      const row = g[ri]; if (!row) continue;
+      const a = normLabel(cellStr(row[0])), b = normLabel(cellStr(row[1]));
+      if (!block && a.indexOf('operator') === 0 && b.indexOf('parca') === 0) {
+        const trialCols = [];
+        for (let c = 2; c < row.length; c++) { const h = normLabel(cellStr(row[c])); if (/^tekrar\d*$/.test(h) || /^t\d+$/.test(h) || /^trial\d+$/.test(h) || /^\d+$/.test(h)) trialCols.push(c); else if (h) break; }
+        const recs = []; let lastOp = '';
+        for (let rj = ri + 1; rj < g.length; rj++) {
+          const rr = g[rj] || []; const op = cellStr(rr[0]), pt = cellStr(rr[1]);
+          const vals = trialCols.map(c => cellStr(rr[c]));
+          if (!op && !pt && vals.every(v => v === '')) break;
+          recs.push({ op: op || lastOp, pt, vals }); if (op) lastOp = op;
+        }
+        block = { trialCols, recs };
+        continue;
+      }
+      if (!a) continue;
+      const hit = META_MAP.find(mm => a.indexOf(mm[0]) === 0);
+      if (hit && !(hit[1] in meta) && row[1] != null && cellStr(row[1]) !== '') meta[hit[1]] = row[1];
+    }
+  });
+  if (!block || !block.recs.length) throw new Error('Veri bloğu bulunamadı. Başlık satırı "Operatör | Parça No | Tekrar 1 … Tekrar r" biçiminde olmalıdır.');
+  if (!block.trialCols.length) throw new Error('"Tekrar 1…r" sütunları bulunamadı.');
+  const ops = [], parts = [];
+  block.recs.forEach(x => { if (ops.indexOf(x.op) < 0) ops.push(x.op); if (parts.indexOf(x.pt) < 0) parts.push(x.pt); });
+  const k = ops.length, n = parts.length, r = block.trialCols.length;
+  if (k > MSA.LIMITS.kMax || n > MSA.LIMITS.nMax || r > MSA.LIMITS.rMax) throw new Error('Tasarım sınırları aşıldı: k ≤ ' + MSA.LIMITS.kMax + ', n ≤ ' + MSA.LIMITS.nMax + ', r ≤ ' + MSA.LIMITS.rMax + ' (dosya: k=' + k + ', n=' + n + ', r=' + r + ').');
+  // Meta uygula
+  const I = S.info;
+  Object.keys(meta).forEach(key => {
+    const raw = meta[key], s = cellStr(raw);
+    if (key === 'calDate' || key === 'studyDate') { const iso = toISODate(raw); if (iso) I[key] = iso; }
+    else if (key === 'precision') { const p = parseFloat(MSA.normalizeRaw(s)); const hit = MSA.PRECISIONS.find(x => Math.abs(parseFloat(x) - p) < 1e-9); if (hit) I.precision = hit; }
+    else if (key === 'deviceType') { const t = normLabel(s); I.deviceType = t.indexOf('kumpas') >= 0 ? 'Kumpas' : t.indexOf('mikrometre') >= 0 ? 'Mikrometre' : 'Diğer Değişken Cihaz'; }
+    else if (key === 'charClass') { const t = normLabel(s); I.charClass = t.indexOf('cc') === 0 ? 'CC (Kritik Karakteristik)' : t.indexOf('sc') === 0 ? 'SC (Önemli Karakteristik)' : 'Standart'; }
+    else if (key === 'unit') { const t = s.toLowerCase(); I.unit = /µ|um|mikron/.test(t) ? 'µm' : /inc|inç|in$/.test(t) ? 'inç' : 'mm'; }
+    else I[key] = s;
+  });
+  if ('lsl' in meta || 'usl' in meta) I.tolMode = 'limits';
+  // Veri uygula
+  S.design.k = k; S.design.n = n; S.design.r = r;
+  ops.forEach((o, i) => { S.design.operators[i] = o || ('Operatör ' + String.fromCharCode(65 + i)); });
+  parts.forEach((p, j) => { S.design.parts[j] = p || String(j + 1); });
+  S.data = [];
+  for (let i = 0; i < k; i++) { S.data.push([]); for (let j = 0; j < n; j++) S.data[i].push(new Array(r).fill('')); }
+  let filled = 0;
+  block.recs.forEach(x => { const i = ops.indexOf(x.op), j = parts.indexOf(x.pt); x.vals.forEach((v, m) => { if (v !== '') { S.data[i][j][m] = MSA.normalizeRaw(v); filled++; } }); });
+  return { k, n, r, filled, metaCount: Object.keys(meta).length };
+}
+async function importFile(file) {
+  const name = file.name.toLowerCase();
+  let sheets;
+  if (/\.xlsx$/.test(name)) sheets = await XL.readXlsx(await file.arrayBuffer());
+  else {
+    const buf = await file.arrayBuffer(), u8 = new Uint8Array(buf);
+    if (u8[0] === 0x50 && u8[1] === 0x4B) sheets = await XL.readXlsx(buf);
+    else if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('Eski ikili .xls (Excel 97-2003) formatı tarayıcıda okunamaz. Dosyayı Excel’de “Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)” veya CSV olarak kaydedip tekrar yükleyin.');
+    else {
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.indexOf('�') >= 0) text = new TextDecoder('windows-1254').decode(buf);
+      sheets = /<Workbook[\s>]/.test(text) && /urn:schemas-microsoft-com:office:spreadsheet/.test(text) ? XL.readSpreadsheetML(text) : XL.readCSV(text);
+    }
+  }
+  const res = applyImport(sheets);
+  reformatAll(); resizeData(); syncForm(); renderGrid(); renderBiasGrid(); renderLinGrid(); recompute();
+  const errs = CUR.errors.length;
+  toast(file.name + ' yüklendi: ' + res.k + ' operatör × ' + res.n + ' parça × ' + res.r + ' tekrar, ' + res.filled + ' ölçüm, ' + res.metaCount + ' bilgi alanı.' + (errs ? ' ' + errs + ' hücre hassasiyete uymuyor — kırmızı işaretli.' : ''), errs > 0);
+  showTab(errs || CUR.empty ? 'data' : 'results');
+}
+
+/* =====================================================================
+   PDF / YAZDIRMA RAPORU (A4)
+   ===================================================================== */
+function buildPrint() {
+  const R = CUR, I = S.info, tol = R.tol, d = dec(), u = esc(I.unit);
+  const cs = calStatus();
+  const head = sub => '<div class="rh"><div><h1>ÖLÇÜM SİSTEMİ ANALİZİ (MSA) RAPORU' + (sub ? ' — ' + sub : '') + '</h1><div style="font-size:8.5pt;color:#344054">AIAG MSA 4. Baskı · IATF 16949 madde 7.1.5.1.1</div></div><div class="r">' + esc(I.company || '') + '<br>Rapor tarihi: ' + fmtDateTR(todayISO()) + '</div></div>';
+  const info = '<table><tbody>' +
+    '<tr><td class="lab">Parça No</td><td>' + esc(I.partNo) + '</td><td class="lab">Parça Adı</td><td>' + esc(I.partName) + '</td></tr>' +
+    '<tr><td class="lab">Özellik</td><td>' + esc(I.charName) + '</td><td class="lab">Karakteristik Sınıfı</td><td>' + esc(I.charClass) + '</td></tr>' +
+    '<tr><td class="lab">Nominal / LSL / USL</td><td class="n">' + fmt(tol.nom, d) + ' / ' + fmt(tol.lsl, d) + ' / ' + fmt(tol.usl, d) + ' ' + u + '</td><td class="lab">Toplam Tolerans</td><td class="n">' + fmt(tol.T, Math.max(d, 3)) + ' ' + u + '</td></tr>' +
+    '<tr><td class="lab">Cihaz Tipi / No</td><td>' + esc(I.deviceType) + ' · ' + esc(I.deviceNo) + (I.serialNo ? ' · ' + esc(I.serialNo) : '') + '</td><td class="lab">Hassasiyet</td><td>' + esc(I.precision) + ' ' + u + (tol.valid ? ' (1/10 eşiği: ' + fmt(tol.T / 10, d + 1) + ' → ' + (precisionCheck(tol).ok ? 'sağlanıyor' : 'SAĞLANMIYOR') + ')' : '') + '</td></tr>' +
+    '<tr><td class="lab">Kalibrasyon Geçerlilik</td><td>' + fmtDateTR(I.calDate) + (cs.s === 'bad' ? ' — SÜRESİ DOLMUŞ' : '') + '</td><td class="lab">Çalışma Tarihi</td><td>' + fmtDateTR(I.studyDate) + '</td></tr>' +
+    '<tr><td class="lab">Tasarım</td><td>' + R.k + ' operatör × ' + R.n + ' parça × ' + R.r + ' tekrar</td><td class="lab">Operatörler</td><td>' + esc(S.design.operators.slice(0, R.k).join(', ')) + '</td></tr>' +
+    '</tbody></table>';
+  const sig = '<div class="sig"><div>Hazırlayan<br><b>' + esc(I.preparedBy) + '</b></div><div>Onaylayan<br><b>' + esc(I.approvedBy) + '</b></div><div>Müşteri onayı (gerekirse)</div></div>';
+  let h = '';
+  if (!R.ready) {
+    h += '<div class="pg">' + head('GAGE R&amp;R') + info + '<p><b>Gage R&amp;R hesaplanamadı:</b> ' + (R.errors.length ? R.errors.length + ' hatalı hücre' : R.empty ? R.empty + ' boş hücre' : 'çalışma tasarımı yetersiz') + '.</p></div>';
+  } else {
+    const mi = methodInfo(R), D = R.dec;
+    h += '<div class="pg">' + head('GAGE R&amp;R') + info;
+    h += '<div class="pv v-' + D.verdict + ' avoid"><div style="font-size:8pt;color:#475467">MSA KARARI</div><div class="t">' + VERDICT_TXT[D.verdict] + '</div><div>' + (D.verdict === 'NA' ? 'Çalışma tasarımı yetersiz — sonuçlar gösterge niteliğindedir.' : '%GRR = <b>' + fmtPct(D.pct) + '%</b> (' + esc(D.basisLabel) + ') · ndc = <b>' + fmt(R.m.ndc, 0) + '</b> · %GRR(TV) = ' + fmtPct(D.pTV) + '% · %GRR(Tol) = ' + fmtPct(D.pTol) + '%') + '</div>' +
+      '<div style="font-size:8pt;margin-top:2px">Metot: ' + esc(mi.name) + (R.method === 'FULL' ? (R.an.includeInt ? ' — etkileşimli model' : ' — etkileşimsiz (havuzlanmış) model, etkileşim p = ' + fmtP(R.an.pInt)) : '') + '</div></div>';
+    h += '<h2>Varyans Bileşenleri (ANOVA)</h2>' + htmlVarTable(R);
+    h += '<div class="two avoid"><div><h2>Kök Neden Değerlendirmesi</h2><ul>' + R.rc.C.map(c => '<li><b>' + esc(c.t) + ':</b> ' + esc(c.x) + '</li>').join('') + '</ul></div>' +
+      '<div><h2>Aksiyon Önerileri</h2><ol>' + R.rc.A.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol></div></div>';
+    h += '<h2>Denetçi Notları</h2><ul>' + mi.notes.concat(R.rc.N).map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>';
+    if (I.notes) h += '<div style="font-size:8.5pt"><b>Not:</b> ' + esc(I.notes) + '</div>';
+    h += sig + '</div>';
+    const c = grrCharts(R);
+    h += '<div class="pg">' + head('GRAFİKLER') + (c.xbar || '') + (c.r || '') + (c.inter || '') + c.comp + '</div>';
+    h += '<div class="pg">' + head('ANOVA &amp; HAM VERİ') + htmlAnovaTables(R) + '<h2>Xbar-R Metodu (karşılaştırma)</h2>' + htmlXRTable(R) + htmlCompare(R);
+    h += '<h2>Ham Ölçüm Verileri (' + u + ')</h2><table><thead><tr><th>Operatör</th><th>Parça</th>' + Array.from({ length: R.r }, (_, m) => '<th class="n">T' + (m + 1) + '</th>').join('') + '<th class="n">Ort.</th><th class="n">R</th></tr></thead><tbody>';
+    for (let i = 0; i < R.k; i++) for (let j = 0; j < R.n; j++) h += '<tr><td>' + esc(S.design.operators[i]) + '</td><td>' + esc(S.design.parts[j]) + '</td>' + R.X[i][j].map(v => '<td class="n">' + fmt(v, d) + '</td>').join('') + '<td class="n">' + fmt(R.xr.XB[i][j], d + 3) + '</td><td class="n">' + (R.r >= 2 ? fmt(R.xr.R[i][j], d) : '') + '</td></tr>';
+    h += '</tbody></table></div>';
+  }
+  if ((BIAS && BIAS.ready) || (LIN && LIN.ready)) {
+    h += '<div class="pg">' + head(BIAS && BIAS.ready ? 'BIAS' : 'LINEARITY');
+    if (BIAS && BIAS.ready) {
+      const b = BIAS.res;
+      h += '<h2>Bias — Referans ' + fmt(BIAS.ref, d + 3) + ' ' + u + ' (' + esc(S.bias.refSource) + ', operatör: ' + esc(S.bias.operator) + ')</h2>';
+      h += '<div class="pv v-' + (b.ok ? 'OK' : 'NOK') + ' avoid"><div class="t" style="font-size:12pt">' + (b.ok ? 'BIAS KABUL EDİLEBİLİR' : 'BIAS KABUL EDİLEMEZ') + '</div>Bias = ' + fmt(b.bias, d + 4) + ' ' + u + ' · %95 GA [' + fmt(b.lo, d + 4) + ' ; ' + fmt(b.hi, d + 4) + '] · p = ' + fmtP(b.p) + ' · %Bias(Tol) = ' + fmtPct(b.pctBiasTol) + '</div>';
+      h += '<div class="two avoid"><div>' + biasTableHTML(BIAS) + '</div><div>' + chartBiasRun(BIAS) + chartBiasHist(BIAS) + '</div></div>';
+    }
+    if (LIN && LIN.ready) {
+      const l = LIN.res;
+      if (BIAS && BIAS.ready) h += '</div><div class="pg">' + head('LINEARITY');
+      h += '<h2>Linearity — ' + S.lin.g + ' referans × ' + S.lin.m + ' tekrar</h2>';
+      h += '<div class="pv v-' + (l.ok ? 'OK' : 'NOK') + ' avoid"><div class="t" style="font-size:12pt">' + (l.ok ? 'LINEARITY KABUL EDİLEBİLİR' : 'LINEARITY KABUL EDİLEMEZ') + '</div>Eğim p = ' + fmtP(l.pA) + ' · Kesişim p = ' + fmtP(l.pB) + ' · %Linearity = ' + fmt(l.pctLin, 4) + '</div>';
+      h += '<div class="avoid">' + chartLin(LIN) + '</div>' + linTablesHTML(LIN);
+    }
+    h += '</div>';
+  }
+  const foot = '<div class="foot">Bu rapor MSA Analiz aracı ile tarayıcıda oluşturulmuştur. Hesaplama: AIAG MSA 4. Baskı (ANOVA, 6σ çalışma varyasyonu, ndc = 1.41·PV/GRR).</div>';
+  const cut = h.lastIndexOf('</div>');
+  $('printArea').innerHTML = h.slice(0, cut) + foot + h.slice(cut);
+}
+
+/* =====================================================================
+   OLAYLAR & BAŞLATMA
+   ===================================================================== */
+let rcTimer = null;
+function scheduleRecompute() { clearTimeout(rcTimer); rcTimer = setTimeout(recompute, 120); }
+function recompute() {
+  clearTimeout(rcTimer);
+  CUR = compute();
+  renderTolCalc(); renderMethod(CUR); renderValidationBar(); updateGridStats(); renderPartSummary();
+  renderStatus(CUR); renderResults(CUR); renderCharts(CUR); renderBiasResults(); renderLinResults();
+  saveDraft();
+}
+function showTab(t) {
+  if (!document.querySelector('.tab[data-tab="' + t + '"]')) t = 'data';
+  S.ui.tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
+  saveDraft();
+}
+function fullRender() { resizeData(); syncForm(); renderGrid(); renderBiasGrid(); renderLinGrid(); recompute(); }
+
+function bindEvents() {
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
+  document.querySelectorAll('[data-bind]').forEach(el => {
+    const h = () => {
+      setPath(el.dataset.bind, el.value);
+      if (el.dataset.bind === 'info.precision') { reformatAll(); renderGrid(); renderBiasGrid(); renderLinGrid(); recompute(); return; }
+      if (el.dataset.bind === 'info.unit') { renderBiasGrid(); }
+      scheduleRecompute();
+    };
+    el.addEventListener('input', h); if (el.tagName === 'SELECT') el.addEventListener('change', h);
+  });
+  $('tolModeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const tol = tolInfo(), mode = b.dataset.mode;
+    if (mode === S.info.tolMode) return;
+    // Mevcut toleransı diğer gösterime aktar
+    if (tol.valid) {
+      const dp = Math.max(dec(), 3), cut = v => String(parseFloat(v.toFixed(dp)));
+      if (mode === 'nominal') { const nom = isFinite(tol.nom) ? tol.nom : (tol.lsl + tol.usl) / 2; S.info.nominal = cut(nom); S.info.tolUp = cut(tol.usl - nom); S.info.tolDown = cut(nom - tol.lsl); }
+      else { S.info.lsl = cut(tol.lsl); S.info.usl = cut(tol.usl); }
+    }
+    S.info.tolMode = mode; syncForm(); recompute();
+  });
+  const onDesign = (key, sel) => $(sel).addEventListener('change', e => { S.design[key] = parseInt(e.target.value, 10); resizeData(); renderOpNames(); renderGrid(); recompute(); });
+  onDesign('k', 'selK'); onDesign('n', 'selN'); onDesign('r', 'selR');
+  $('selBiasM').addEventListener('change', e => { S.bias.m = parseInt(e.target.value, 10); resizeData(); renderBiasGrid(); recompute(); });
+  $('selLinG').addEventListener('change', e => { S.lin.g = parseInt(e.target.value, 10); resizeData(); renderLinGrid(); recompute(); });
+  $('selLinM').addEventListener('change', e => { S.lin.m = parseInt(e.target.value, 10); resizeData(); renderLinGrid(); recompute(); });
+  $('opNames').addEventListener('input', e => { const i = e.target.dataset.op; if (i == null) return; S.design.operators[+i] = e.target.value; scheduleRecompute(); });
+  $('opNames').addEventListener('change', () => renderGrid());
+
+  // Ölçüm hücreleri (tüm gruplar)
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset && el.dataset.linref != null) { S.lin.refs[+el.dataset.linref] = el.value; scheduleRecompute(); return; }
+    if (!el.classList || !el.classList.contains('cell')) return;
+    sanitizeTyping(el);
+    const err = MSA.liveCheck(el.value, S.info.precision);
+    el.classList.toggle('bad', !!err); el.title = err || '';
+    writeCell(el, MSA.normalizeRaw(el.value));
+    scheduleRecompute();
+  });
+  document.addEventListener('focusout', e => { const el = e.target; if (el.classList && el.classList.contains('cell')) { markCell(el, true); scheduleRecompute(); } });
+  document.addEventListener('focusin', e => { const el = e.target; if (el.classList && el.classList.contains('cell')) setTimeout(() => { try { el.select(); } catch (x) { } }, 0); });
+  document.addEventListener('keydown', onCellKey);
+  document.addEventListener('paste', e => {
+    const el = e.target; if (!el.classList || !el.classList.contains('cell')) return;
+    if (el.dataset.g === 'grr') return onGridPaste(e);
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\t\n]/.test(text.trim())) return;
+    e.preventDefault();
+    let cnt = 0;
+    if (el.dataset.g === 'bias') {
+      const vals = text.split(/[\t\r\n;]+/).map(s => s.trim()).filter(isNumLike);
+      for (let q = +el.dataset.q, z = 0; z < vals.length && q < S.bias.m; q++, z++) { S.bias.values[q] = MSA.normalizeRaw(vals[z]); cnt++; }
+      reformatAll(); renderBiasGrid();
+    } else {
+      const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
+      let q = +el.dataset.q;
+      lines.forEach(line => { const cells = line.split('\t'); if (!cells.some(isNumLike)) return; if (q >= S.lin.m) return;
+        cells.forEach((c, z) => { const p = +el.dataset.p + z; if (p < S.lin.g && c.trim() !== '') { S.lin.values[p][q] = MSA.normalizeRaw(c); cnt++; } }); q++; });
+      reformatAll(); renderLinGrid();
+    }
+    recompute(); toast(cnt + ' değer yapıştırıldı.');
+  });
+  $('verrs').addEventListener('click', e => {
+    const a = e.target.closest('a[data-goto]'); if (!a) return;
+    const [i, j, m] = a.dataset.goto.split('-');
+    const el = document.querySelector('input.cell[data-g="grr"][data-i="' + i + '"][data-j="' + j + '"][data-m="' + m + '"]');
+    if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); }
+  });
+
+  // Araç çubuğu
+  $('btnNew').addEventListener('click', () => {
+    if (!confirm('Tüm çalışma bilgileri ve ölçümler silinecek. Devam edilsin mi?')) return;
+    const prec = S.info.precision; S = blankState(); S.info.precision = prec; fullRender(); showTab('data'); toast('Yeni çalışma başlatıldı.');
+  });
+  $('btnSample').addEventListener('click', () => {
+    if (!confirm('Mevcut veriler örnek veri ile değiştirilecek. Devam edilsin mi?')) return;
+    S = sampleState(); fullRender(); showTab('data'); toast('Örnek veri yüklendi: 3 operatör × 3 parça × 10 tekrar, 0.01 mm kumpas.');
+  });
+  $('btnClearData').addEventListener('click', () => {
+    if (!confirm('Gage R&R ölçüm hücreleri temizlenecek. Devam edilsin mi?')) return;
+    S.data = []; resizeData(); renderGrid(); recompute();
+  });
+  $('btnClearBias').addEventListener('click', () => { S.bias.values = []; resizeData(); renderBiasGrid(); recompute(); });
+  $('btnClearLin').addEventListener('click', () => { S.lin.values = []; resizeData(); renderLinGrid(); recompute(); });
+  $('btnJsonSave').addEventListener('click', () => {
+    download(new Blob([JSON.stringify({ app: 'MSA Analiz', version: 1, saved: new Date().toISOString(), state: S }, null, 2)], { type: 'application/json' }), fileBase('MSA_Yedek') + '.json');
+    toast('JSON yedek indirildi.');
+  });
+  $('btnJsonLoad').addEventListener('click', () => $('fileJson').click());
+  $('fileJson').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const o = JSON.parse(await f.text()); S = mergeState(o.state || o); fullRender(); showTab(S.ui.tab); toast(f.name + ' yedeği yüklendi.'); }
+    catch (err) { toast('JSON okunamadı: ' + err.message, true); }
+  });
+  $('btnTemplate').addEventListener('click', () => { try { exportTemplate(); } catch (err) { toast('Şablon oluşturulamadı: ' + err.message, true); } });
+  $('btnImport').addEventListener('click', () => $('fileXls').click());
+  $('fileXls').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { await importFile(f); } catch (err) { toast('Yükleme hatası: ' + err.message, true); }
+  });
+  $('btnXlsReport').addEventListener('click', () => { try { exportReport(); } catch (err) { toast('Rapor oluşturulamadı: ' + err.message, true); } });
+  $('btnPrint').addEventListener('click', () => { buildPrint(); window.print(); });
+  window.addEventListener('beforeprint', buildPrint);
+}
+
+function init() {
+  fillSelect($('selK'), 1, MSA.LIMITS.kMax);
+  fillSelect($('selN'), 1, MSA.LIMITS.nMax);
+  fillSelect($('selR'), 1, MSA.LIMITS.rMax);
+  fillSelect($('selBiasM'), 2, 30);
+  fillSelect($('selLinG'), 2, 10);
+  fillSelect($('selLinM'), 2, 15);
+  $('selPrecision').innerHTML = MSA.PRECISIONS.map(p => '<option value="' + p + '">' + p + ' (' + MSA.decimalsOf(p) + ' basamak' + (['0.05', '0.02', '0.005'].indexOf(p) >= 0 ? ', ' + p + ' adım' : '') + ')</option>').join('');
+  const saved = loadDraft();
+  S = saved || sampleState();
+  bindEvents(); renderRef();
+  resizeData(); syncForm(); renderGrid(); renderBiasGrid(); renderLinGrid();
+  showTab(S.ui.tab || 'data');
+  recompute();
+  if (!saved) toast('Örnek çalışma yüklendi: 3 operatör × 3 parça × 10 tekrar, 0.01 mm kumpas.');
+  else $('saveState').textContent = 'Taslak geri yüklendi';
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
